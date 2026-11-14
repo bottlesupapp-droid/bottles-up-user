@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 
@@ -104,7 +104,7 @@ class _VerifyResetCodeScreenState extends ConsumerState<VerifyResetCodeScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final muted = Colors.white.withValues(alpha: 0.7);
+    final muted = context.bu.muted;
 
     if (widget.email.trim().isEmpty) {
       // Reached without an address (a stale link): there is no email to check a code against.
@@ -116,7 +116,7 @@ class _VerifyResetCodeScreenState extends ConsumerState<VerifyResetCodeScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Start from Forgot password', style: GoogleFonts.syne(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white), textAlign: TextAlign.center),
+                Text('Start from Forgot password', style: Theme.of(context).textTheme.displayMedium, textAlign: TextAlign.center),
                 const SizedBox(height: 12),
                 Text('We need your email address to check the code.', style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: muted), textAlign: TextAlign.center),
                 const SizedBox(height: 24),
@@ -145,8 +145,8 @@ class _VerifyResetCodeScreenState extends ConsumerState<VerifyResetCodeScreen> {
                   onPressed: () => context.canPop() ? context.pop() : context.go('/forgot-password'),
                   icon: const Icon(Iconsax.arrow_left),
                   style: IconButton.styleFrom(
-                    backgroundColor: Colors.white.withValues(alpha: 0.1),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    backgroundColor: context.bu.panel2,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BuRadius.control)),
                   ),
                 ),
               ),
@@ -155,7 +155,7 @@ class _VerifyResetCodeScreenState extends ConsumerState<VerifyResetCodeScreen> {
               const SizedBox(height: 24),
               Text(
                 'Enter the 6-digit code',
-                style: GoogleFonts.syne(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white),
+                style: Theme.of(context).textTheme.displayMedium,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
@@ -182,7 +182,7 @@ class _VerifyResetCodeScreenState extends ConsumerState<VerifyResetCodeScreen> {
                   style: const TextStyle(fontSize: 28, letterSpacing: 8, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()]),
                   decoration: InputDecoration(
                     hintText: '••••••',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(BuRadius.control)),
                   ),
                   validator: validateResetCode,
                   onFieldSubmitted: (_) => _verify(),
@@ -194,7 +194,7 @@ class _VerifyResetCodeScreenState extends ConsumerState<VerifyResetCodeScreen> {
               ],
               if (_notice != null) ...[
                 const SizedBox(height: 12),
-                Text(_notice!, key: const Key('reset-code-notice'), style: TextStyle(color: Colors.green.shade300), textAlign: TextAlign.center),
+                Text(_notice!, key: const Key('reset-code-notice'), style: TextStyle(color: context.bu.green), textAlign: TextAlign.center),
               ],
               const SizedBox(height: 24),
               ElevatedButton(
@@ -202,9 +202,9 @@ class _VerifyResetCodeScreenState extends ConsumerState<VerifyResetCodeScreen> {
                 onPressed: _checking ? null : _verify,
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BuRadius.control)),
                 ),
-                child: _checking ? LoadingAnimationWidget.inkDrop(color: Colors.white, size: 24) : const Text('Continue'),
+                child: _checking ? LoadingAnimationWidget.inkDrop(color: context.bu.onOrange, size: 24) : const Text('Continue'),
               ),
               const SizedBox(height: 12),
               TextButton(

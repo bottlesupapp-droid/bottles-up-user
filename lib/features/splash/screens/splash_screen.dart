@@ -1,10 +1,10 @@
+import 'package:bottles_up_user/core/ui/bu_kit.dart';
 import 'package:bottles_up_user/features/auth/models/auth_state.dart';
 import 'package:bottles_up_user/features/auth/providers/auth_provider.dart';
 import 'package:bottles_up_user/routing/app_router.dart';
 import 'package:bottles_up_user/shared/widgets/loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -96,37 +96,20 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       });
     });
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // SVG Logo with size constraints
-            SizedBox(
-              width: 200,
-              height: 200,
-              child: SvgPicture.asset(
-                'assets/app_logo.svg',
-                fit: BoxFit.contain,
-              ),
-            ),
-            const SizedBox(height: 40),
-            // App Name with custom font
-            Text(
-              'BottlesUp',
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 32,
-                fontWeight: FontWeight.bold,
-              ).copyWith(color: Theme.of(context).colorScheme.primary),
-            ),
-            const SizedBox(height: 24),
-            // Loading indicator
-            const LoadingIndicator(size: 40),
-          ],
+    // The prototype's launch look: the canvas with its two soft orange glows, the wordmark, and the loading mark under it.
+    return const Scaffold(
+      body: BuBackdrop(
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              BuWordmark(height: 60),
+              SizedBox(height: 36),
+              LoadingIndicator(size: 40),
+            ],
+          ),
         ),
       ),
     );
   }
-} 
+}

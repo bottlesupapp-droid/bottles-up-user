@@ -381,3 +381,28 @@ class BuHeroCard extends StatelessWidget {
     );
   }
 }
+
+/// The official wordmark: the champagne bottle and "BottlesUp", in the prototype's own artwork (white letters on the dark look, black on the light).
+/// The pictures are bundled (`assets/brand/`), so it shows offline and from the first frame; if one cannot be read, the name is drawn in text.
+class BuWordmark extends StatelessWidget {
+  const BuWordmark({super.key, this.height = 44});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Semantics(
+      label: 'BottlesUp',
+      image: true,
+      child: Image.asset(
+        dark ? 'assets/brand/wordmark_dark.png' : 'assets/brand/wordmark_light.png',
+        height: height,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        excludeFromSemantics: true,
+        errorBuilder: (_, __, ___) => Text('BottlesUp', style: Theme.of(context).textTheme.displaySmall?.copyWith(color: context.bu.orange)),
+      ),
+    );
+  }
+}

@@ -129,7 +129,7 @@ void main() {
     })));
     expect(plain, same(BuTokens.dark));
     await tester.pumpWidget(MaterialApp(
-      theme: ThemeData(extensions: [BuTokens.light]),
+      theme: ThemeData(extensions: const [BuTokens.light]),
       home: Builder(builder: (c) {
         registered = c.bu;
         return const SizedBox();

@@ -1,9 +1,9 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import '../providers/auth_provider.dart';
@@ -73,9 +73,9 @@ class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
 
 
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('OTP sent successfully! Please check your phone.'),
-              backgroundColor: Colors.green,
+            SnackBar(
+              content: const Text('OTP sent successfully! Please check your phone.'),
+              backgroundColor: context.bu.green,
             ),
           );
         }
@@ -89,7 +89,7 @@ class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(e.toString()),
-              backgroundColor: Colors.red,
+              backgroundColor: context.bu.red,
             ),
           );
         }
@@ -101,9 +101,9 @@ class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
   Future<void> _handleVerifyOtp() async {
     if (_otpController.text.length != 6) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter a valid 6-digit OTP'),
-          backgroundColor: Colors.red,
+        SnackBar(
+          content: const Text('Please enter a valid 6-digit OTP'),
+          backgroundColor: context.bu.red,
         ),
       );
       return;
@@ -137,7 +137,7 @@ class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(e.toString()),
-            backgroundColor: Colors.red,
+            backgroundColor: context.bu.red,
           ),
         );
       }
@@ -202,11 +202,7 @@ class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
                             Center(
                               child: Text(
                                 'Phone Login',
-                                style: GoogleFonts.syne(
-                                  fontSize: 36,
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.primary,
-                                ),
+                                style: Theme.of(context).textTheme.displayMedium,
                               ),
                             ),
 
@@ -217,7 +213,7 @@ class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
                                   ? 'Enter the OTP sent to your phone'
                                   : 'Enter your phone number to receive an OTP',
                               style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                                    color: Colors.white.withValues(alpha: 0.7),
+                                    color: context.bu.muted,
                                   ),
                               textAlign: TextAlign.center,
                             ),
@@ -232,7 +228,7 @@ class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
                                 hintText: '+1234567890',
                                 prefixIcon: const Icon(Iconsax.call),
                                 border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(BuRadius.control),
                                 ),
                               ),
                               keyboardType: TextInputType.phone,
@@ -251,7 +247,7 @@ class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
                                   hintText: '123456',
                                   prefixIcon: const Icon(Iconsax.key),
                                   border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(BuRadius.control),
                                   ),
                                 ),
                                 keyboardType: TextInputType.number,
@@ -271,12 +267,12 @@ class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
                               style: FilledButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(vertical: 16),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(BuRadius.control),
                                 ),
                               ),
                               child: _isLoading
                                   ? LoadingAnimationWidget.inkDrop(
-                                      color: Colors.white,
+                                      color: context.bu.onOrange,
                                       size: 24,
                                     )
                                   : Text(_otpSent ? 'Verify OTP' : 'Send OTP'),
