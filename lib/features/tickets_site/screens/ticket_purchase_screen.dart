@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/checkout.dart';
 import '../../../site/models/site_event.dart';
@@ -212,7 +213,7 @@ class _TicketPurchaseScreenState extends ConsumerState<TicketPurchaseScreen> {
     final total = totalCents(tier, _quantity, _discount);
     return ListView(
       key: const Key('purchase-form'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      padding: const EdgeInsets.fromLTRB(BuSpace.page, BuSpace.l, BuSpace.page, 40),
       children: [
         Text(e.title, key: const Key('purchase-event'), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),

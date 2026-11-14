@@ -19,6 +19,7 @@ Future<void> pumpSite(
   bool canOpen = true,
   bool settle = true,
   List<Override> overrides = const [],
+  ThemeData? theme,
 }) async {
   tester.view.physicalSize = const Size(800, 2200);
   tester.view.devicePixelRatio = 1;
@@ -33,7 +34,7 @@ Future<void> pumpSite(
       }),
       ...overrides,
     ],
-    child: MaterialApp(home: child),
+    child: MaterialApp(theme: theme, home: child),
   ));
   if (settle) {
     await tester.pumpAndSettle();

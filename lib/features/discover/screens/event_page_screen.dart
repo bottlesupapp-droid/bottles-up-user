@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../../core/ui/bu_kit.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../site/models/review.dart';
 import '../../social/widgets/reviews_widgets.dart';
 
@@ -97,12 +99,12 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
             children: [
               NetworkPicture(url: e.picture, height: 220, width: double.infinity, radius: 0),
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(BuSpace.page),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (e.category != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(e.category!.toUpperCase(), style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.primary, letterSpacing: 1.2))),
-                    Text(e.title, key: const Key('event-title'), style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+                    if (e.category != null) Padding(padding: const EdgeInsets.only(bottom: 4), child: BuEyebrow(e.category!)),
+                    Text(e.title, key: const Key('event-title'), style: theme.textTheme.displaySmall),
                     const SizedBox(height: 12),
                     _Fact(icon: Icons.calendar_today_outlined, text: formatWhen(e.start), keyName: 'event-when'),
                     if (e.venueName.isNotEmpty) _Fact(icon: Icons.place_outlined, text: [e.venueName, if (e.address != null) e.address!].join(' · '), keyName: 'event-where'),
@@ -112,7 +114,7 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
                         key: const Key('event-over'),
                         margin: const EdgeInsets.only(top: 12),
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(color: theme.colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
+                        decoration: BoxDecoration(color: theme.colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(BuRadius.tile)),
                         child: const Text('This event has ended.'),
                       ),
                     if (e.description.isNotEmpty) ...[
@@ -121,19 +123,19 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
                     ],
                     if (e.lineup.isNotEmpty) ...[
                       const SizedBox(height: 20),
-                      Text('Line-up', style: theme.textTheme.titleMedium),
+                      const BuSectionHeader(title: 'Line-up'),
                       const SizedBox(height: 6),
                       for (final a in e.lineup) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text(a, key: Key('lineup-$a'))),
                     ],
                     if (e.goodToKnow.isNotEmpty) ...[
                       const SizedBox(height: 20),
-                      Text('Good to know', style: theme.textTheme.titleMedium),
+                      const BuSectionHeader(title: 'Good to know'),
                       const SizedBox(height: 6),
                       for (final g in e.goodToKnow) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('•  '), Expanded(child: Text(g))])),
                     ],
                     const SizedBox(height: 24),
-                    Text('Tickets', style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 8),
+                    const BuSectionHeader(eyebrow: 'On sale', title: 'Tickets'),
+                    const SizedBox(height: 10),
                     if (e.tiers.isEmpty)
                       Text('Tickets for this event are not on sale yet.', key: const Key('no-tickets'), style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant))
                     else
@@ -153,7 +155,7 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
         ),
         if (!over && e.venueId != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+            padding: const EdgeInsets.fromLTRB(BuSpace.page, 0, BuSpace.page, 0),
             child: Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
@@ -168,7 +170,7 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              padding: const EdgeInsets.fromLTRB(BuSpace.page, BuSpace.s, BuSpace.page, BuSpace.m),
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton(
@@ -218,6 +220,7 @@ class _TierTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final bu = context.bu;
     final scarce = scarcityLabel(tier);
     final notes = <String>[
       if (tier.requiresAccessCode) 'Needs an access code',
@@ -226,9 +229,10 @@ class _TierTile extends StatelessWidget {
     return Card(
       key: Key('tier-${tier.id}'),
       margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected ? theme.colorScheme.primary : Colors.transparent, width: 2)),
+      color: selected ? bu.orangeWash : null,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BuRadius.card), side: BorderSide(color: selected ? bu.orange : bu.hairline, width: selected ? 1.5 : 1)),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(BuRadius.card),
         onTap: disabled ? null : onTap,
         child: Padding(
           padding: const EdgeInsets.all(14),

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/ui/bu_kit.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/table_booking.dart';
 import '../../../site/money.dart';
@@ -43,11 +45,11 @@ class MyTableBookingsScreen extends ConsumerWidget {
             key: const Key('my-table-bookings'),
             controller: scrollController,
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(16, embedded ? 12 : 16, 16, 120),
+            padding: EdgeInsets.fromLTRB(BuSpace.page, embedded ? BuSpace.m : BuSpace.l, BuSpace.page, 120),
             children: [
               if (!embedded) ...[
-                Text('My tables', style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 12),
+                const BuPageHeader(eyebrow: 'Yours', title: 'My tables'),
+                const SizedBox(height: BuSpace.m),
               ],
               if (all.isEmpty)
                 const SizedBox(height: 420, child: EmptyState(icon: Icons.table_restaurant_outlined, title: 'No table bookings yet', text: 'Tables you book appear here, with the QR code to show at the door.'))
@@ -80,7 +82,7 @@ class _Heading extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(top: 12, bottom: 8), child: Text(text, style: Theme.of(context).textTheme.titleMedium));
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(top: BuSpace.m, bottom: BuSpace.s), child: BuSectionHeader(title: text));
 }
 
 class _BookingCard extends StatelessWidget {
@@ -118,7 +120,7 @@ class _BookingCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (chip != null) Chip(key: Key('booking-chip-${b.id}'), label: Text(chip), visualDensity: VisualDensity.compact) else const Icon(Icons.qr_code_2),
+              if (chip != null) BuStatusPill(chip, key: Key('booking-chip-${b.id}'), tone: b.isCheckedIn && !b.isOver(now) && !b.isCancelled && !b.isRefunded ? BuTone.good : (b.isCancelled ? BuTone.bad : (b.isRefunded ? BuTone.attention : BuTone.neutral))) else const Icon(Icons.qr_code_2),
             ],
           ),
         ),

@@ -11,7 +11,12 @@ final _fonts = RegExp(r'GoogleFonts\.');
 const _moved = [
   'lib/features/auth',
   'lib/features/splash',
-  'lib/shared/widgets/loading_indicator.dart',
+  'lib/shared',
+  'lib/features/discover',
+  'lib/features/tables',
+  'lib/features/bookings_site',
+  'lib/features/tickets_site',
+  'lib/features/split',
   'lib/core/ui/bu_kit.dart',
   'lib/theme',
 ];
@@ -21,6 +26,10 @@ const _allowed = <String, String>{
   'lib/shared/widgets/loading_indicator.dart:Colors.black54': 'the dimmed scrim behind a full-screen spinner: a shade, not a hue',
   'lib/theme/app_theme.dart:Colors.black': 'the shadow and the scrim of a sheet: shades, not hues',
   'lib/theme/app_theme.dart:Colors.white': 'a switch\'s thumb is white in both looks',
+  'lib/features/tables/widgets/venue_card.dart:Colors.black': 'the dark pill over a venue\'s picture: it has to read over any photo, in either look',
+  'lib/features/tables/widgets/venue_card.dart:Colors.white': 'the text of that pill',
+  'lib/features/tables/widgets/floor_plan.dart:Colors.white': 'a table\'s label sits over the venue\'s own floor-plan picture, whatever its colours',
+  'lib/features/tickets_site/widgets/ticket_qr.dart:Colors.white': 'a QR code must be dark on white to be scanned at the door, in either look',
 };
 
 Iterable<File> _dartFiles(String path) {

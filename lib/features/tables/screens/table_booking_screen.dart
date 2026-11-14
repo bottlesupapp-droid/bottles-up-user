@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/checkout.dart';
 import '../../../site/models/venue.dart';
@@ -288,7 +289,7 @@ class _TableBookingScreenState extends ConsumerState<TableBookingScreen> {
     final theme = Theme.of(context);
     return ListView(
       key: const Key('booking-table-step'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      padding: const EdgeInsets.fromLTRB(BuSpace.page, BuSpace.l, BuSpace.page, 40),
       children: [
         _steps(theme),
         _summary(v, t, night, slot),
@@ -335,7 +336,7 @@ class _TableBookingScreenState extends ConsumerState<TableBookingScreen> {
     final bottles = ref.watch(venueBottlesProvider(v.id));
     return ListView(
       key: const Key('booking-bottles-step'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      padding: const EdgeInsets.fromLTRB(BuSpace.page, BuSpace.l, BuSpace.page, 40),
       children: [
         _steps(theme),
         Text('Pre-order bottles for your table (optional)', style: theme.textTheme.titleMedium),
@@ -386,7 +387,7 @@ class _TableBookingScreenState extends ConsumerState<TableBookingScreen> {
         );
     return ListView(
       key: const Key('booking-review-step'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      padding: const EdgeInsets.fromLTRB(BuSpace.page, BuSpace.l, BuSpace.page, 40),
       children: [
         _steps(theme),
         _summary(v, t, night, slot),

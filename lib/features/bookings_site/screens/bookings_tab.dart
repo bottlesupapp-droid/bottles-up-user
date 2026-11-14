@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/ui/bu_kit.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../main_navigation/providers/nav_index_provider.dart';
 import '../../tickets_site/screens/my_tickets_screen.dart';
 import 'my_table_bookings_screen.dart';
@@ -18,24 +20,19 @@ class BookingsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final segment = ref.watch(bookingsSegmentProvider);
-    final theme = Theme.of(context);
     return SafeArea(
       bottom: false,
       child: Column(
         children: [
           if (showTitle)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Row(
-                children: [
-                  Expanded(child: Text('Bookings', style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800))),
-                ],
-              ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(BuSpace.page, BuSpace.l, BuSpace.page, BuSpace.s),
+              child: BuPageHeader(eyebrow: 'Yours', title: 'Bookings'),
             )
           else
             const SizedBox(height: 8),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: BuSpace.page),
             child: SizedBox(
               width: double.infinity,
               child: SegmentedButton<BookingsSegment>(

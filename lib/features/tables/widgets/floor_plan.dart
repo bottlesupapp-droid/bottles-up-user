@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_tokens.dart';
 import '../../../site/models/venue.dart';
 import '../../../site/rules/table_rules.dart';
 
@@ -73,7 +74,8 @@ class _Spot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final border = taken ? Colors.grey.shade600 : (enabled ? color : Colors.grey.shade400);
+    final bu = context.bu;
+    final border = taken ? bu.muted.withValues(alpha: 0.7) : (enabled ? color : bu.muted);
     return Tooltip(
       message: '${table.name} · up to ${table.maxGuests} guests · ${tablePriceLabel(table)}',
       child: GestureDetector(
@@ -81,10 +83,11 @@ class _Spot extends StatelessWidget {
         child: Container(
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: taken ? Colors.grey.shade800.withValues(alpha: 0.7) : (enabled ? color.withValues(alpha: 0.28) : Colors.grey.shade700.withValues(alpha: 0.4)),
+            color: taken ? bu.raised.withValues(alpha: 0.85) : (enabled ? color.withValues(alpha: 0.28) : bu.panel2.withValues(alpha: 0.6)),
             border: Border.all(color: border, width: 2),
             borderRadius: BorderRadius.circular(4),
           ),
+          // (White on purpose: the spot sits over the venue's own floor-plan picture, whatever its colours.)
           child: Text(table.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
         ),
       ),

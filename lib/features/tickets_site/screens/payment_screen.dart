@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_tokens.dart';
 import '../../../site/models/checkout.dart';
 import '../../../site/models/features.dart';
 import '../../../site/money.dart';
@@ -222,7 +223,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
     return SingleChildScrollView(
       child: Column(
         children: [
-          const Icon(Icons.check_circle, size: 56, color: Colors.green, key: Key('payment-done')),
+          Icon(Icons.check_circle, size: 56, color: context.bu.green, key: const Key('payment-done')),
           const SizedBox(height: 12),
           Text('You are going!', style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
@@ -251,7 +252,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
     return SingleChildScrollView(
       child: Column(
         children: [
-          const Icon(Icons.check_circle, size: 56, color: Colors.green, key: Key('payment-done')),
+          Icon(Icons.check_circle, size: 56, color: context.bu.green, key: const Key('payment-done')),
           const SizedBox(height: 12),
           Text('Your table is booked!', style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
