@@ -1,7 +1,9 @@
 import 'package:bottles_up_user/features/main_navigation/screens/main_navigation_screen.dart';
+import 'package:bottles_up_user/core/ui/bu_coming_soon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:ionicons/ionicons.dart';
 
 import '../support/fake_website.dart';
 import '../support/pump_site.dart';
@@ -62,6 +64,23 @@ void main() {
     }
     expect(find.byKey(const Key('home-list')), findsOneWidget);
     expect(find.byKey(const Key('social-pages')), findsNothing, reason: 'this is not the social layout');
+  });
+
+  testWidgets('the tab that is lit is the page that is open (Create sits between Explore and Inbox without shifting the others)', (tester) async {
+    await open(tester);
+    expect(find.byIcon(Ionicons.home), findsOneWidget, reason: 'Home is lit first');
+    await tester.tap(find.byKey(const Key('nav-explore')));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Ionicons.search), findsOneWidget);
+    expect(find.byIcon(Ionicons.home), findsNothing);
+    await tester.tap(find.byKey(const Key('nav-inbox')));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Ionicons.chatbubble), findsOneWidget);
+    expect(find.text('Your Inbox is on its way'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('nav-profile')));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Ionicons.person), findsOneWidget);
+    expect(find.byKey(const Key('profile-list')), findsOneWidget);
   });
 
   group('Home', () {
@@ -212,7 +231,10 @@ void main() {
       expect(find.byKey(const Key('stat-tables')), findsOneWidget);
       expect(find.byKey(const Key('stat-followers')), findsOneWidget);
       expect(find.byKey(const Key('profile-highlights')), findsOneWidget);
-      expect(find.text('Coming soon'), findsWidgets);
+      final followers = find.ancestor(of: find.byKey(const Key('stat-followers')), matching: find.byType(Column)).first;
+      expect(find.descendant(of: followers, matching: find.byType(BuComingSoonPill)), findsOneWidget, reason: 'Followers is not built');
+      final tickets = find.ancestor(of: find.byKey(const Key('stat-tickets')), matching: find.byType(Column)).first;
+      expect(find.descendant(of: tickets, matching: find.byType(BuComingSoonPill)), findsNothing, reason: 'Tickets are real');
     });
 
     testWidgets('My bookings is a row here, since Bookings is no longer a tab', (tester) async {
