@@ -18,7 +18,7 @@ Widget bar({int current = 0, ValueChanged<int>? onTap, int badge = 0}) => Materi
           onTap: onTap ?? (_) {},
           items: [
             const GlassNavItem(icon: Ionicons.home_outline, activeIcon: Ionicons.home, label: 'Home'),
-            const GlassNavItem(icon: Ionicons.compass_outline, activeIcon: Ionicons.compass, label: 'Explore'),
+            const GlassNavItem(icon: Ionicons.search_outline, activeIcon: Ionicons.search, label: 'Explore'),
             const GlassNavItem(icon: Ionicons.add, activeIcon: Ionicons.add, label: 'Create', isAction: true),
             GlassNavItem(icon: Ionicons.chatbubble_outline, activeIcon: Ionicons.chatbubble, label: 'Inbox', badge: badge),
             const GlassNavItem(icon: Ionicons.person_outline, activeIcon: Ionicons.person, label: 'Profile'),
@@ -40,9 +40,9 @@ void main() {
 
   testWidgets('the current page is orange with the filled icon; the others are muted with the outline icon', (tester) async {
     await tester.pumpWidget(bar(current: 1));
-    expect(find.byIcon(Ionicons.compass), findsOneWidget);
+    expect(find.byIcon(Ionicons.search), findsOneWidget);
     expect(find.byIcon(Ionicons.home_outline), findsOneWidget);
-    expect(tester.widget<Icon>(find.byIcon(Ionicons.compass)).color, t.orange);
+    expect(tester.widget<Icon>(find.byIcon(Ionicons.search)).color, t.orange);
     expect(tester.widget<Icon>(find.byIcon(Ionicons.home_outline)).color, t.muted);
     final explore = tester.widget<Text>(find.text('Explore')).style!;
     expect(explore.color, t.orange);

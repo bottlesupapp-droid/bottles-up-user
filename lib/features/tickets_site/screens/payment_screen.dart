@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../site/models/checkout.dart';
-import '../../../site/models/features.dart';
 import '../../../site/money.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../../site/site_error.dart';
@@ -167,12 +166,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
       }
     }
     if (!c.mounted) return;
-    final social = ref.read(featureOnProvider(Feature.social));
     c.go('/home');
     if (bookingId != null) {
       c.push('/bookings/$bookingId');
-    } else if (social) {
-      // The social layout has no Bookings tab: the tickets are a page of their own.
+    } else {
+      // Neither layout has a Bookings tab (they are under Profile, "My bookings"): the tickets are a page of their own.
       c.push('/me/bookings');
     }
   }

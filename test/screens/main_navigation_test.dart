@@ -54,20 +54,25 @@ void main() {
   }
 
   group('with social switched off', () {
-    testWidgets('the original four tabs, as before', (tester) async {
+    // The design's five places, with the real parts (events, venues, bookings) kept: see test/design/classic_shell_design_test.dart for what is on each.
+    testWidgets('the design\'s five tabs: Home, Explore, Create, Inbox and Profile (the old Events, Tables and Bookings tabs are gone)', (tester) async {
       await open(tester);
-      for (final label in ['Events', 'Tables', 'Bookings', 'Profile']) {
+      for (final label in ['Home', 'Explore', 'Create', 'Inbox', 'Profile']) {
         expect(find.byKey(Key('nav-${label.toLowerCase()}')), findsOneWidget, reason: label);
       }
-      expect(find.byKey(const Key('nav-home')), findsNothing);
-      expect(find.byKey(const Key('nav-create')), findsNothing);
+      for (final old in ['events', 'tables', 'bookings']) {
+        expect(find.byKey(Key('nav-$old')), findsNothing, reason: old);
+      }
+      expect(find.byKey(const Key('home-list')), findsOneWidget);
       expect(find.byKey(const Key('social-pages')), findsNothing);
     });
 
-    testWidgets('a failed read of the switches is the same four tabs', (tester) async {
+    testWidgets('a failed read of the switches is the same five tabs', (tester) async {
       site.rpcs['site_features'] = (_) => (status: 500, body: {'message': 'boom'});
       await open(tester);
-      expect(find.byKey(const Key('nav-events')), findsOneWidget);
+      expect(find.byKey(const Key('nav-home')), findsOneWidget);
+      expect(find.byKey(const Key('nav-explore')), findsOneWidget);
+      expect(find.byKey(const Key('home-list')), findsOneWidget);
     });
   });
 
