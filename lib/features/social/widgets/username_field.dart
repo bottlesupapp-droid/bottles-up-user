@@ -9,10 +9,14 @@ import '../../../site/site_error.dart';
 
 /// A username box that says, as the person types, whether the name is taken. The website has the last word when the form is saved.
 class UsernameField extends ConsumerStatefulWidget {
-  const UsernameField({super.key, required this.controller, this.fieldKey = const Key('username-field')});
+  const UsernameField({super.key, required this.controller, this.fieldKey = const Key('username-field'), this.validator, this.enabled = true});
 
   final TextEditingController controller;
   final Key fieldKey;
+
+  /// Runs when the form around the box is validated (a box inside a form that must be filled in).
+  final FormFieldValidator<String>? validator;
+  final bool enabled;
 
   @override
   ConsumerState<UsernameField> createState() => _UsernameFieldState();
@@ -69,6 +73,8 @@ class _UsernameFieldState extends ConsumerState<UsernameField> {
     return TextFormField(
       key: widget.fieldKey,
       controller: widget.controller,
+      enabled: widget.enabled,
+      validator: widget.validator,
       autocorrect: false,
       enableSuggestions: false,
       textInputAction: TextInputAction.next,

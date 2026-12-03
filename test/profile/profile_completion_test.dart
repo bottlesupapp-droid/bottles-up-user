@@ -189,5 +189,17 @@ void main() {
     test('a date of birth that makes the person under 18 counts as missing', () {
       expect(profileGaps(ProfileDetails(exists: true, email: 'a@b.co', phone: '+14165550100', dateOfBirth: DateTime(2015, 1, 1)), today).dateOfBirth, isTrue);
     });
+    test('a missing username never makes a profile incomplete (accounts that exist are not stopped at the gate for it)', () {
+      final d = ProfileDetails(exists: true, email: 'a@b.co', phone: '+14165550100', dateOfBirth: grown);
+      expect(d.needsUsername, isTrue);
+      expect(profileGaps(d, today).complete, isTrue);
+    });
+
+    test('a username is needed when it is missing, empty or only spaces, and not when there is one', () {
+      expect(const ProfileDetails().needsUsername, isTrue);
+      expect(const ProfileDetails(username: '').needsUsername, isTrue);
+      expect(const ProfileDetails(username: '  ').needsUsername, isTrue);
+      expect(const ProfileDetails(username: 'dana.lee').needsUsername, isFalse);
+    });
   });
 }

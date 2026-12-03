@@ -2,8 +2,11 @@ import 'package:bottles_up_user/features/auth/models/country.dart';
 import 'package:bottles_up_user/features/auth/providers/auth_provider.dart';
 import 'package:bottles_up_user/features/profile/logic/profile_completion.dart';
 import 'package:bottles_up_user/features/profile/widgets/date_of_birth_field.dart';
+import 'package:bottles_up_user/features/social/widgets/username_field.dart';
 import 'package:bottles_up_user/routing/profile_gate.dart';
 import 'package:bottles_up_user/site/providers/site_providers.dart';
+import 'package:bottles_up_user/site/rules/profile_rules.dart';
+import 'package:bottles_up_user/site/site_error.dart';
 import 'package:bottles_up_user/site/services/profile_completion_service.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
@@ -11,8 +14,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
-/// Shown before the home screen to anyone whose profile lacks an e-mail, a phone number or a date of birth (every sign-in method ends up here when it did not provide them). The age is
-/// worked out from the date of birth, and nobody under [minimumAge] gets through.
+/// "Finish your profile": shown before the home screen to anyone whose profile lacks an e-mail, a phone number or a date of birth (every sign-in method ends up here when it did not
+/// provide them). The age is worked out from the date of birth, and nobody under [minimumAge] gets through. When the person has no username yet, this screen also asks for one (checked
+/// as they type, and again before saving); a missing username on its own never brings anyone to this screen.
 class CompleteProfileScreen extends ConsumerStatefulWidget {
   const CompleteProfileScreen({super.key, this.redirectTo});
 
@@ -27,9 +31,11 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _phone = TextEditingController();
+  final _username = TextEditingController();
   Country _country = supportedCountries.first;
   DateTime? _dateOfBirth;
   bool _emailKnown = false;
+  bool _askUsername = false;
   bool _loading = true;
   bool _saving = false;
   String? _loadError;
@@ -45,6 +51,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
   void dispose() {
     _email.dispose();
     _phone.dispose();
+    _username.dispose();
     super.dispose();
   }
 
@@ -68,6 +75,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
         _country = split.country;
         _phone.text = split.national;
         _dateOfBirth = details.dateOfBirth;
+        _askUsername = details.needsUsername;
         _loading = false;
       });
     } catch (_) {
@@ -91,9 +99,22 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       _saveError = null;
     });
     try {
-      await ref.read(profileCompletionServiceProvider).save(email: _email.text, phone: phoneFor(_country, _phone.text), dateOfBirth: _dateOfBirth!);
+      final username = _askUsername ? _username.text.trim().toLowerCase() : null;
+      // Asked first, in words, so a taken or reserved name is said plainly and nothing else is saved meanwhile.
+      if (username != null && !await ref.read(socialProfilesServiceProvider).usernameAvailable(username)) {
+        if (!mounted) return;
+        setState(() => _saveError = _usernameTaken);
+        return;
+      }
+      await ref.read(profileCompletionServiceProvider).save(email: _email.text, phone: phoneFor(_country, _phone.text), dateOfBirth: _dateOfBirth!, username: username);
       if (!mounted) return;
       _finish();
+    } on UsernameTakenException {
+      if (!mounted) return;
+      setState(() => _saveError = _usernameTaken);
+    } on SiteException catch (e) {
+      if (!mounted) return;
+      setState(() => _saveError = e.message);
     } on EmailTakenException {
       if (!mounted) return;
       setState(() => _saveError = 'Another BottlesUp account already uses that e-mail address. Use a different one, or sign out and sign in to that account.');
@@ -107,6 +128,8 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       if (mounted) setState(() => _saving = false);
     }
   }
+
+  static const _usernameTaken = 'That username is not available. Try another one.';
 
   @override
   Widget build(BuildContext context) {
@@ -157,13 +180,20 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Complete your profile', key: const Key('cp-title'), style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+              Text('Finish your profile', key: const Key('cp-title'), style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               Text(
-                'Venues use these to reach you about your bookings and to check you are old enough. It takes a minute.',
+                _askUsername
+                    ? 'Choose a username, and add what venues use to reach you about your bookings and to check you are old enough. It takes a minute.'
+                    : 'Venues use these to reach you about your bookings and to check you are old enough. It takes a minute.',
+                key: const Key('cp-intro'),
                 style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 24),
+              if (_askUsername) ...[
+                UsernameField(controller: _username, fieldKey: const Key('cp-username'), enabled: !_saving, validator: (v) => usernameProblem(v ?? '')),
+                const SizedBox(height: 16),
+              ],
               TextFormField(
                 key: const Key('cp-email'),
                 controller: _email,
