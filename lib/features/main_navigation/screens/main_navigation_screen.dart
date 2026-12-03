@@ -190,7 +190,7 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
                   GlassNavItem(
                     icon: Ionicons.ticket_outline,
                     activeIcon: Ionicons.ticket,
-                    label: 'Bookings',
+                    label: 'My Night',
                   ),
                   GlassNavItem(
                     icon: Ionicons.person_outline,

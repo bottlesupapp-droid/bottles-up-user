@@ -56,12 +56,18 @@ void main() {
   group('with social switched off', () {
     testWidgets('the original four tabs, as before', (tester) async {
       await open(tester);
-      for (final label in ['Events', 'Tables', 'Bookings', 'Profile']) {
+      for (final label in ['Events', 'Tables', 'My Night', 'Profile']) {
         expect(find.byKey(Key('nav-${label.toLowerCase()}')), findsOneWidget, reason: label);
       }
       expect(find.byKey(const Key('nav-home')), findsNothing);
       expect(find.byKey(const Key('nav-create')), findsNothing);
       expect(find.byKey(const Key('social-pages')), findsNothing);
+    });
+
+    testWidgets('the third tab is called My Night, not Bookings', (tester) async {
+      await open(tester);
+      expect(find.descendant(of: find.byKey(const Key('nav-my night')), matching: find.text('My Night')), findsOneWidget);
+      expect(find.descendant(of: find.byType(Scaffold), matching: find.text('Bookings')), findsNothing);
     });
 
     testWidgets('a failed read of the switches is the same four tabs', (tester) async {
@@ -196,9 +202,9 @@ void main() {
       await tester.tap(find.byKey(const Key('open-bookings')));
       await tester.pumpAndSettle();
       expect(path(router), '/me/bookings');
-      expect(find.text('Tickets and bookings'), findsOneWidget);
+      expect(find.text('My Night'), findsOneWidget);
       expect(find.byKey(const Key('bookings-segments')), findsOneWidget);
-      expect(find.text('Bookings'), findsNothing, reason: 'the page has its own title, not the tab\'s big heading');
+      expect(find.byKey(const Key('my-night-heading')), findsNothing, reason: 'the page has its own title, not the tab\'s big heading');
     });
 
     testWidgets('a business profile gets the line between this app and BottlesUp Business, and a way there', (tester) async {

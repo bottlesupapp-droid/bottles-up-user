@@ -12,7 +12,7 @@ class BookingsTab extends ConsumerWidget {
   final ScrollController? scrollController;
   final DateTime? now;
 
-  /// The big "Bookings" heading: off when the tab is inside a page that has a title of its own.
+  /// The big "My Night" heading: off when the tab is inside a page that has a title of its own.
   final bool showTitle;
 
   @override
@@ -28,7 +28,7 @@ class BookingsTab extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Row(
                 children: [
-                  Expanded(child: Text('Bookings', style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800))),
+                  Expanded(child: Text('My Night', key: const Key('my-night-heading'), style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800))),
                 ],
               ),
             )
