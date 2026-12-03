@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../models/table_booking.dart';
 import '../models/venue.dart';
 import '../money.dart';
+import 'deposit_rules.dart';
 
 /// Rules for booking a VIP table, copied from the website (its booking page and `create-table-booking-checkout`). The website decides everything again when the booking is made; these
 /// only let the app say the same thing first. `test/site/site_drift_test.dart` keeps the constants in step with the website.
@@ -113,6 +114,16 @@ BottlePaymentChoice effectiveChoice(BottlePaymentMode mode, BottlePaymentChoice 
       BottlePaymentMode.payAtClub => BottlePaymentChoice.payAtClub,
     };
 
+/// What the booking page says about the minimum spend and the deposit: how much of the deposit counts toward it (all of it, none of it, or the credit share of a combination) and so
+/// how much is left to spend at the venue. [creditedCents] is what `creditedDepositCents` gives.
+String minSpendNote({required int minSpendCents, required int depositCents, required int creditedCents, required String Function(int cents) money}) {
+  final minimum = money(minSpendCents);
+  if (creditedCents <= 0) return 'This table has a minimum spend of $minimum, spent at the venue. Your ${money(depositCents)} deposit does not count toward it.';
+  final left = money(minSpendCents > creditedCents ? minSpendCents - creditedCents : 0);
+  if (creditedCents >= depositCents) return 'This table has a minimum spend of $minimum. Your ${money(depositCents)} deposit counts toward it, so $left is left to spend at the venue.';
+  return 'This table has a minimum spend of $minimum. ${money(creditedCents)} of your ${money(depositCents)} deposit counts toward it (the rest is a reservation fee or admission), so $left is left to spend at the venue.';
+}
+
 /// What a booking comes to. The numbers are the website's rules; the website works them out again at payment, so this is a preview.
 class TableQuote {
   const TableQuote({
@@ -156,9 +167,14 @@ TableQuote quoteTable({
   required int taxRateBps,
   required int? feeBps,
   int discountCents = 0,
+
+  /// The venue's deposit terms. A combination credits only its credit share toward the bottles, as the website does; anything else credits the whole deposit (when the venue's
+  /// credit switch is on).
+  Object? depositTerms,
 }) {
   final atClub = choice == BottlePaymentChoice.payAtClub;
-  final due = !atClub ? 0 : (depositIsCredit ? (bottleSubtotalCents - tableCents).clamp(0, 1 << 31) : bottleSubtotalCents);
+  final credited = creditedDepositCents(depositCents: tableCents, depositIsCredit: depositIsCredit, terms: depositTerms);
+  final due = !atClub ? 0 : (bottleSubtotalCents - credited).clamp(0, 1 << 31);
   final chargedBottles = atClub ? 0 : bottleSubtotalCents;
   final before = tableCents + chargedBottles;
   final discount = discountCents.clamp(0, before);

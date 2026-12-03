@@ -18,11 +18,12 @@ void main() {
   late List<PaymentWaitArgs> started;
   late List<Uri> opened;
 
-  void venue({String mode = 'pay_ahead', bool credit = false}) {
+  void venue({String mode = 'pay_ahead', bool credit = false, Object? terms}) {
     site.tables['site_venues'] = [
       venueRow(
         mode: mode,
         credit: credit,
+        depositTerms: terms,
         tables: [
           tableTypeRow(id: 'tt1', name: 'Booth 1', maxGuests: 6, deposit: 10000),
           tableTypeRow(id: 'tt2', name: 'Dance floor', maxGuests: 8, mode: 'hourly', rate: 15000, minHours: 2),
@@ -264,6 +265,16 @@ void main() {
       expect(textOf(tester, 'line-total-value'), m(11550));
       expect(textOf(tester, 'due-at-club-value'), m(25000));
       expect(find.textContaining('pay at the club'), findsWidgets);
+    });
+
+    testWidgets('a combination deposit: the club asks for the bottles less only the credit share of the deposit', (tester) async {
+      venue(mode: 'pay_at_club', credit: true, terms: combinationTerms(30, 50, 20));
+      await open(tester);
+      await toBottles(tester);
+      await tap(tester, 'bottle-plus-b1');
+      await tap(tester, 'to-review');
+      expect(textOf(tester, 'due-at-club-value'), m(20000), reason: 'the bottles ${m(25000)} less the credit share ${m(5000)}, not less the whole deposit');
+      expect(textOf(tester, 'line-total-value'), m(11550), reason: 'what is charged now does not depend on the terms');
     });
 
     testWidgets('when the deposit counts as credit, the club asks only for what is left after it', (tester) async {
@@ -510,6 +521,20 @@ void main() {
       await open(tester);
       await toReview(tester);
       expect(textOf(tester, 'min-spend-note'), 'This table has a minimum spend of ${m(50000)}. Your ${m(10000)} deposit counts toward it, so ${m(40000)} is left to spend at the venue.');
+    });
+
+    testWidgets('a combination deposit says how much of it counts toward the minimum spend', (tester) async {
+      venue(credit: true, terms: combinationTerms(30, 50, 20));
+      await open(tester);
+      await toReview(tester);
+      expect(textOf(tester, 'min-spend-note'), 'This table has a minimum spend of ${m(50000)}. ${m(5000)} of your ${m(10000)} deposit counts toward it (the rest is a reservation fee or admission), so ${m(45000)} is left to spend at the venue.');
+    });
+
+    testWidgets('a combination with BottlesUp\'s credit switch off says the deposit does not count', (tester) async {
+      venue(credit: false, terms: combinationTerms(30, 50, 20));
+      await open(tester);
+      await toReview(tester);
+      expect(textOf(tester, 'min-spend-note'), 'This table has a minimum spend of ${m(50000)}, spent at the venue. Your ${m(10000)} deposit does not count toward it.');
     });
 
     testWidgets('where it does not count it says so', (tester) async {
