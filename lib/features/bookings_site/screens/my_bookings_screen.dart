@@ -10,7 +10,7 @@ class MyBookingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Tickets and bookings')),
+        appBar: AppBar(title: const Text('My Night')),
         body: BookingsTab(now: now, showTitle: false),
       );
 }
