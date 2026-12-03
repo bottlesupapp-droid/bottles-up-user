@@ -206,11 +206,12 @@ Map<String, dynamic> eventRow({
   String? category = 'Nightlife',
   String venue = 'Club A',
   List<Object> lineup = const ['DJ One', {'name': 'DJ Two'}],
+  String description = 'A big night out.',
 }) =>
     {
       'id': id,
       'title': title,
-      'description': 'A big night out.',
+      'description': description,
       'venue_name': venue,
       'address': '1 King St W, Toronto',
       'start_date': start,
