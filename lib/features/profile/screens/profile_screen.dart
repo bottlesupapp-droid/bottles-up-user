@@ -1,10 +1,10 @@
+import 'package:bottles_up_user/features/profile/widgets/profile_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:ionicons/ionicons.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../features/auth/providers/auth_provider.dart';
 import '../../../shared/widgets/loading_indicator.dart';
 import '../../../site/providers/site_providers.dart';
@@ -142,19 +142,6 @@ class ProfileScreenInternal extends ConsumerWidget {
     router.go('/login');
   }
 
-  String _getProfileImageUrl(User user) {
-    // Try to get profile picture from user metadata or profiles table
-    String? avatarUrl = user.userMetadata?['avatar_url'] as String?;
-
-    // If no avatar URL, generate a placeholder with user's initials or email
-    if (avatarUrl == null || avatarUrl.isEmpty) {
-      final String name = user.userMetadata?['name'] as String? ?? user.email ?? 'User';
-      return 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(name)}&background=random&color=fff&size=200';
-    }
-
-    return avatarUrl;
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authStateProvider);
@@ -215,7 +202,9 @@ class ProfileScreenInternal extends ConsumerWidget {
                       padding: const EdgeInsets.all(3),
                       decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [bu.orange, const Color(0xFF8D2AFF)])),
                       child: Container(
-                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: bu.bg, width: 3), image: DecorationImage(image: NetworkImage(_getProfileImageUrl(state.user)), fit: BoxFit.cover)),
+                        // Drawn over the picture, so the gap to the gradient ring stays.
+                        foregroundDecoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: bu.bg, width: 3)),
+                        child: ProfileAvatar(url: state.user.userMetadata?['avatar_url'] as String?, name: name.isEmpty ? state.user.email : name, size: 78),
                       ),
                     ),
                     const SizedBox(width: BuSpace.l),
