@@ -278,6 +278,9 @@ final conversationProvider = FutureProvider.autoDispose.family<Conversation, Con
 /// Which kinds of notification the profile gets.
 final notificationPrefsProvider = FutureProvider.autoDispose.family<Map<String, bool>, String>((ref, actor) => ref.watch(inboxServiceProvider).notificationPrefs(actor));
 
+/// Who may message the person's own profile.
+final messagesFromProvider = FutureProvider.autoDispose.family<MessagesFrom, String>((ref, actor) => ref.watch(inboxServiceProvider).messagesFrom(actor));
+
 /// How many notifications the profile has not read.
 final unreadNotificationsProvider = FutureProvider.autoDispose.family<int, String>((ref, actor) => ref.watch(inboxServiceProvider).unreadNotifications(actor));
 

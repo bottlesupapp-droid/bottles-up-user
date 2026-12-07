@@ -142,6 +142,18 @@ class InboxService {
     };
   }
 
+  /// Who may message a person's own profile.
+  Future<MessagesFrom> messagesFrom(String actor) async => _who(await _rpc('dm_privacy', {'p_actor': actor}, loadFailedMessage('your message settings')));
+
+  Future<MessagesFrom> setMessagesFrom({required String actor, required MessagesFrom who}) async => _who(await _rpc('dm_privacy_set', {'p_actor': actor, 'p_who': who.name}, actionFailedMessage));
+
+  /// An answer that is not one of the three is a problem to say, never a guess: guessing "everyone" would tell someone they are more open, or more closed, than they are.
+  MessagesFrom _who(Object? json) {
+    final who = json is Map ? MessagesFrom.values.asNameMap()[json['who']] : null;
+    if (who == null) throw const SiteException('We could not read your message settings. Try again in a moment.');
+    return who;
+  }
+
   Future<int> unreadNotifications(String actor) async {
     try {
       final r = await _db.rpc('notifications_unread', params: {'p_actor': actor});
