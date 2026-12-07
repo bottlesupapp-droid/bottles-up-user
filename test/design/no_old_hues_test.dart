@@ -24,6 +24,8 @@ const _moved = [
 /// file:fragment -> why it keeps its hue.
 const _allowed = <String, String>{
   'lib/shared/widgets/loading_indicator.dart:Colors.black54': 'the dimmed scrim behind a full-screen spinner: a shade, not a hue',
+  'lib/shared/widgets/flyer.dart:Colors.black': 'a flyer is looked at on black, and shaded behind: shades, not hues',
+  'lib/shared/widgets/flyer.dart:Colors.white': 'the close button and the zoom hint sit on that black',
   'lib/theme/app_theme.dart:Colors.black': 'the shadow and the scrim of a sheet: shades, not hues',
   'lib/theme/app_theme.dart:Colors.white': 'a switch\'s thumb is white in both looks',
   'lib/features/tables/widgets/venue_card.dart:Colors.black': 'the dark pill over a venue\'s picture: it has to read over any photo, in either look',

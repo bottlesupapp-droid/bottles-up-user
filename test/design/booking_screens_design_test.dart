@@ -46,10 +46,10 @@ void main() {
       expect(tester.widget<TextField>(find.byKey(const Key('tables-search'))).decoration!.border, isNull);
     });
 
-    testWidgets('Bookings', (tester) async {
+    testWidgets('My Night', (tester) async {
       await show(tester, Scaffold(body: BookingsTab(now: DateTime(2099, 11, 1))), site);
       expect(find.text('YOURS'), findsOneWidget);
-      expect(tester.widget<Text>(find.text('Bookings')).style!.fontSize, 29);
+      expect(tester.widget<Text>(find.text('My Night')).style!.fontSize, 29);
     });
 
     testWidgets('Bookings with its own title elsewhere has no second heading', (tester) async {

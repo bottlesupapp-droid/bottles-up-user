@@ -18,7 +18,7 @@ class MyTicketsScreen extends ConsumerWidget {
   final void Function(BuildContext context, TicketOrder order)? onOpen;
   final DateTime? _now;
 
-  /// Shown inside the Bookings tab, which has the title and the safe area already.
+  /// Shown inside the My Night tab, which has the title and the safe area already.
   final bool embedded;
 
   @override

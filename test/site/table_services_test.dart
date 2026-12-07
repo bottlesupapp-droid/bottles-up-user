@@ -22,7 +22,7 @@ void main() {
       expect(r.method, 'GET');
       expect(r.query['status'], 'eq.published');
       expect(r.query['order'], startsWith('name.asc'));
-      expect(r.query['select'], allOf(contains('site_table_types('), contains('site_venue_time_slots('), contains('bottle_payment_mode'), contains('deposit_is_credit'), contains('booking_start_date')));
+      expect(r.query['select'], allOf(contains('site_table_types('), contains('site_venue_time_slots('), contains('bottle_payment_mode'), contains('deposit_is_credit'), contains('deposit_terms'), contains('booking_start_date')));
       expect(venues.single.name, 'Club A');
       expect(venues.single.tables.single.name, 'Booth 1');
       expect(venues.single.slots.single.startTime, '22:00:00');
@@ -299,8 +299,11 @@ void main() {
       expect(ts, contains("const chargeNowBottleCents = bottlePaymentChoice === 'pay_at_club' ? 0 : bottleSubtotalCents;"));
       expect(ts, contains('const preTaxSubtotalCents = depositCents + chargeNowBottleCents;'));
       final shared = readFunctionFile('_shared/bottlePayment.ts');
-      expect(shared, contains('Math.max(opts.bottleSubtotalCents - opts.depositCents, 0)'));
+      // What is netted off the bottles is the CREDITED part of the deposit (the whole of it, or only the credit share of a combination), worked out by depositAllocation.ts.
+      expect(shared, contains('Math.max(opts.bottleSubtotalCents - creditedDepositCents({ depositCents: opts.depositCents, depositIsCredit: true, terms: opts.depositTerms }), 0)'));
       expect(shared, contains("opts.bottlePaymentChoice !== 'pay_at_club'"));
+      expect(ts, contains('depositTerms: tableType.venue.deposit_terms'), reason: 'the checkout hands the venue\'s deposit terms over');
+      expect(ts, contains('deposit_is_credit, deposit_terms)'), reason: 'and reads them with the venue');
       expect(ts, contains("venuePaymentMode === 'both'"));
     });
 

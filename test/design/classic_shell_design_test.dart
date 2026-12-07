@@ -237,7 +237,7 @@ void main() {
       expect(find.descendant(of: tickets, matching: find.byType(BuComingSoonPill)), findsNothing, reason: 'Tickets are real');
     });
 
-    testWidgets('My bookings is a row here, since Bookings is no longer a tab', (tester) async {
+    testWidgets('My Night is a row here, since it is not a tab', (tester) async {
       final router = await open(tester);
       await tester.tap(find.byKey(const Key('nav-profile')));
       await tester.pumpAndSettle();
@@ -245,7 +245,7 @@ void main() {
       await tester.tap(find.byKey(const Key('profile-my-bookings')));
       await tester.pumpAndSettle();
       expect(path(router), '/me/bookings');
-      expect(find.text('Tickets and bookings'), findsOneWidget);
+      expect(find.text('My Night'), findsWidgets);
     });
 
     testWidgets('highlights and the four views of posts say "Coming soon", and the grid it is on is not a button', (tester) async {

@@ -73,7 +73,7 @@ class SocialEntryCard extends ConsumerWidget {
                       onPressed: () => context.push('/inbox'),
                       child: Badge(isLabelVisible: (ref.watch(inboxCountsProvider(actor.id)).valueOrNull?.badge ?? 0) > 0, label: Text('${ref.watch(inboxCountsProvider(actor.id)).valueOrNull?.badge ?? 0}'), child: const Text('Messages')),
                     ),
-                  OutlinedButton(key: const Key('open-bookings'), onPressed: () => context.push('/me/bookings'), child: const Text('Tickets & bookings')),
+                  OutlinedButton(key: const Key('open-bookings'), onPressed: () => context.push('/me/bookings'), child: const Text('My Night')),
                   OutlinedButton(key: const Key('open-explore'), onPressed: () => context.push('/explore'), child: const Text('Explore')),
                   FilledButton(key: const Key('open-feed'), onPressed: () => context.push('/feed'), child: const Text('Home feed')),
                   FilledButton.tonal(key: const Key('view-profile'), onPressed: () => context.push('/u/${actor.handle}'), child: const Text('View profile')),

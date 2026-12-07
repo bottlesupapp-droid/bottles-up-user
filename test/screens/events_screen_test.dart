@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:bottles_up_user/features/discover/screens/events_screen.dart';
 import 'package:bottles_up_user/site/models/site_event.dart';
 import 'package:bottles_up_user/site/money.dart';
+import 'package:bottles_up_user/site/providers/site_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -19,6 +22,18 @@ void main() {
       eventRow(id: 'e2', title: 'Sunday Brunch', cover: null, category: 'Day party', venue: 'Rooftop', lineup: const ['Mia Moon'], start: '2099-10-26T16:00:00Z', tiers: [tierRow(id: 't2', eventId: 'e2', price: 0)]),
       eventRow(id: 'e3', title: 'Sold Out Gala', cover: null, category: 'Nightlife', start: '2099-11-01T23:00:00Z', tiers: [tierRow(id: 't3', eventId: 'e3', capacity: 10, sold: 10)]),
     ];
+  });
+
+  testWidgets('while the list loads it shows the shape of the list, not a lone spinner', (tester) async {
+    final arrives = Completer<List<SiteEvent>>();
+    await pumpSite(tester, const Scaffold(body: EventsScreen()), site: site, settle: false, overrides: [upcomingEventsProvider.overrideWith((ref) => arrives.future)]);
+    expect(find.byKey(const Key('events-loading')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    arrives.complete(const []);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('events-loading')), findsNothing);
+    expect(find.byKey(const Key('events-list')), findsOneWidget);
   });
 
   testWidgets('lists the website\'s events with when, where and what tickets cost', (tester) async {

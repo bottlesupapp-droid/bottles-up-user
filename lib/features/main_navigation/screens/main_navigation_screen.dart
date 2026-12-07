@@ -30,7 +30,7 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
   int _currentIndex = 0;
   bool _isBottomNavVisible = true;
 
-  /// Which layout is showing: the original Events / Tables / Bookings / Profile tabs, or (when BottlesUp has switched `social` on) Home / Explore / Create / Inbox / Profile.
+  /// Which layout is showing: the classic Home / Explore / Create / Inbox / Profile tabs, or (when BottlesUp has switched `social` on) Home / Explore / Create / Inbox / Profile.
   bool _social = false;
 
   /// The page in front in the social layout. (The original layout keeps its own place in [_currentIndex].)

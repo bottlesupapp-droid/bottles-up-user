@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The colour the splash screen paints (the theme's surface, #131313). The native launch screen uses it too, so there is no white flash before the splash. A test keeps the two in step. -->
+    <color name="launch_background">#131313</color>
+</resources>

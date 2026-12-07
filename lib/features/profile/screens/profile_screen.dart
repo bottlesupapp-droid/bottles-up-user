@@ -263,7 +263,7 @@ class ProfileScreenInternal extends ConsumerWidget {
                     const BuEyebrow('Your bookings'),
                     const SizedBox(height: BuSpace.m),
                     BuListCard(children: [
-                      row('profile-my-bookings', Ionicons.ticket_outline, 'My bookings', 'Your tickets and tables, with their codes', () => context.push('/me/bookings')),
+                      row('profile-my-bookings', Ionicons.ticket_outline, 'My Night', 'Your tickets and tables, with their codes', () => context.push('/me/bookings')),
                     ]),
                     const SizedBox(height: BuSpace.xl),
                     const BuEyebrow('Account'),

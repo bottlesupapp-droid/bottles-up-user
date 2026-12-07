@@ -10,6 +10,7 @@ import '../../../site/providers/site_providers.dart';
 import '../../../site/rules/event_rules.dart';
 import '../../../site/site_error.dart';
 import '../widgets/event_card.dart';
+import '../widgets/event_skeletons.dart';
 
 /// Events (the first tab): the events still to come, read from the website's published events, with a search and the categories they have. Tapping one opens its page, where the
 /// ticket types are.
@@ -46,7 +47,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
       bottom: false,
       child: events.when(
         skipLoadingOnRefresh: true,
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const EventsListSkeleton(),
         error: (error, _) => LoadFailed(
           message: error is SiteException ? error.message : loadFailedMessage('events'),
           onRetry: () => ref.invalidate(upcomingEventsProvider),

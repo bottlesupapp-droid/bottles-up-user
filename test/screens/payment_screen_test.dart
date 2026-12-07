@@ -156,7 +156,7 @@ void main() {
       await tick(tester);
     }
     expect(find.byKey(const Key('payment-stalled')), findsOneWidget);
-    expect(find.textContaining('If you paid, it will appear in Bookings'), findsOneWidget);
+    expect(find.textContaining('If you paid, it will appear in My Night'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('payment-my-tickets')));
     expect(viewedTickets, 1);
@@ -264,7 +264,7 @@ void main() {
       expect(find.text('To pay at the club'), findsOneWidget);
     });
 
-    testWidgets('View my bookings goes to the bookings', (tester) async {
+    testWidgets('View in My Night goes to My Night', (tester) async {
       site.functions['site-booking-status'] = (b) => (status: 200, body: paidBookingAnswer());
       await open(tester, args: tableArgs());
       await tick(tester);
@@ -272,7 +272,7 @@ void main() {
       expect(viewedTickets, 1);
     });
 
-    testWidgets('View my bookings lands on Profile, where My bookings is, opens it on the side that was just paid for, and keeps the tab for when the page is closed', (tester) async {
+    testWidgets('by default, View in My Night lands on Profile, where My Night is, opens it on the side that was just paid for, and keeps the tab for when the page is closed', (tester) async {
       site.functions['site-booking-status'] = (b) => (status: 200, body: paidBookingAnswer());
       late ProviderContainer container;
       Future<void> run(PaymentWaitArgs args) async {
@@ -328,7 +328,7 @@ void main() {
       expect(find.byKey(const Key('home')), findsOneWidget);
     });
 
-    testWidgets('after a table is paid, View my bookings opens that booking\'s own page, found by its confirmation code', (tester) async {
+    testWidgets('after a table is paid, View in My Night opens that booking\'s own page, found by its confirmation code', (tester) async {
       site.functions['site-booking-status'] = (b) => (status: 200, body: paidBookingAnswer(code: 'TB-ABCD2345'));
       site.tables['site_table_bookings'] = [bookingRow(id: 'other', code: 'TB-OTHER111'), bookingRow(id: 'mine', code: 'TB-ABCD2345')];
       final router = GoRouter(routes: [

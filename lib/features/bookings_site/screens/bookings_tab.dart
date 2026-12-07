@@ -7,14 +7,14 @@ import '../../main_navigation/providers/nav_index_provider.dart';
 import '../../tickets_site/screens/my_tickets_screen.dart';
 import 'my_table_bookings_screen.dart';
 
-/// Bookings (a tab): the tickets bought for events, and the VIP tables booked, one switch apart.
+/// My Night: the tickets bought for events, and the VIP tables booked, one switch apart.
 class BookingsTab extends ConsumerWidget {
   const BookingsTab({super.key, this.scrollController, this.now, this.showTitle = true});
 
   final ScrollController? scrollController;
   final DateTime? now;
 
-  /// The big "Bookings" heading: off when the tab is inside a page that has a title of its own.
+  /// The big "My Night" heading: off when the tab is inside a page that has a title of its own.
   final bool showTitle;
 
   @override
@@ -27,7 +27,7 @@ class BookingsTab extends ConsumerWidget {
           if (showTitle)
             const Padding(
               padding: EdgeInsets.fromLTRB(BuSpace.page, BuSpace.l, BuSpace.page, BuSpace.s),
-              child: BuPageHeader(eyebrow: 'Yours', title: 'Bookings'),
+              child: BuPageHeader(key: Key('my-night-heading'), eyebrow: 'Yours', title: 'My Night'),
             )
           else
             const SizedBox(height: 8),

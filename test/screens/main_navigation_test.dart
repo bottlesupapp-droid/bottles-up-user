@@ -67,6 +67,17 @@ void main() {
       expect(find.byKey(const Key('social-pages')), findsNothing);
     });
 
+    testWidgets('bookings are under Profile, and the place is called My Night, not Bookings', (tester) async {
+      await open(tester);
+      await tester.tap(find.byKey(const Key('nav-profile')));
+      await settleCalls(tester);
+      final row = find.byKey(const Key('profile-my-bookings'));
+      await tester.ensureVisible(row);
+      expect(find.descendant(of: row, matching: find.text('My Night')), findsOneWidget);
+      expect(find.text('My bookings'), findsNothing);
+      expect(find.text('Bookings'), findsNothing);
+    });
+
     testWidgets('a failed read of the switches is the same five tabs', (tester) async {
       site.rpcs['site_features'] = (_) => (status: 500, body: {'message': 'boom'});
       await open(tester);
@@ -201,9 +212,9 @@ void main() {
       await tester.tap(find.byKey(const Key('open-bookings')));
       await tester.pumpAndSettle();
       expect(path(router), '/me/bookings');
-      expect(find.text('Tickets and bookings'), findsOneWidget);
+      expect(find.text('My Night'), findsOneWidget);
       expect(find.byKey(const Key('bookings-segments')), findsOneWidget);
-      expect(find.text('Bookings'), findsNothing, reason: 'the page has its own title, not the tab\'s big heading');
+      expect(find.byKey(const Key('my-night-heading')), findsNothing, reason: 'the page has its own title, not the tab\'s big heading');
     });
 
     testWidgets('a business profile gets the line between this app and BottlesUp Business, and a way there', (tester) async {

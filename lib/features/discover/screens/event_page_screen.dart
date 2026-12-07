@@ -7,6 +7,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../site/models/review.dart';
 import '../../social/widgets/reviews_widgets.dart';
 
+import '../../../shared/widgets/flyer.dart';
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/site_event.dart';
 import '../../../site/money.dart';
@@ -17,6 +18,8 @@ import '../../../site/rules/ticket_rules.dart';
 import '../../../site/site_config.dart';
 import '../../../site/site_error.dart';
 import '../../../site/when.dart';
+import '../widgets/event_description.dart';
+import '../widgets/event_skeletons.dart';
 
 /// One event: the picture, when and where, what it is, who plays, what to know, and the ticket types with what is left. Choosing one opens the purchase. Reads the website's published
 /// event and its ticket types, so it always shows what the website shows.
@@ -62,7 +65,7 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
         ],
       ),
       body: event.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const EventPageSkeleton(),
         error: (error, _) => LoadFailed(
           message: error is SiteException ? error.message : loadFailedMessage('this event'),
           onRetry: () => ref.invalidate(eventProvider(widget.eventId)),
@@ -97,7 +100,7 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
             key: const Key('event-page'),
             padding: const EdgeInsets.only(bottom: 24),
             children: [
-              NetworkPicture(url: e.picture, height: 220, width: double.infinity, radius: 0),
+              FlyerImage(url: e.picture),
               Padding(
                 padding: const EdgeInsets.all(BuSpace.page),
                 child: Column(
@@ -119,7 +122,7 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
                       ),
                     if (e.description.isNotEmpty) ...[
                       const SizedBox(height: 16),
-                      Text(e.description, key: const Key('event-description'), style: theme.textTheme.bodyLarge),
+                      EventDescription(key: const Key('event-description'), text: e.description),
                     ],
                     if (e.lineup.isNotEmpty) ...[
                       const SizedBox(height: 20),

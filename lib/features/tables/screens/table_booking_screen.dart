@@ -10,6 +10,7 @@ import '../../../site/models/venue.dart';
 import '../../../site/money.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../../site/read.dart';
+import '../../../site/rules/deposit_rules.dart';
 import '../../../site/rules/table_rules.dart';
 import '../../../site/site_error.dart';
 import '../../tickets_site/screens/ticket_purchase_screen.dart' show PaymentWaitArgs;
@@ -103,6 +104,7 @@ class _TableBookingScreenState extends ConsumerState<TableBookingScreen> {
       bottleSubtotalCents: subtotal,
       choice: subtotal == 0 ? BottlePaymentChoice.payAhead : effectiveChoice(v.bottlePaymentMode, _choice),
       depositIsCredit: v.depositIsCredit,
+      depositTerms: v.depositTerms,
       taxRateBps: v.taxRateBps,
       feeBps: feeBps,
       discountCents: _promoCheck?.valid == true ? _promoCheck!.discountCents : 0,
@@ -398,9 +400,12 @@ class _TableBookingScreenState extends ConsumerState<TableBookingScreen> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(border: Border.all(color: theme.dividerColor), borderRadius: BorderRadius.circular(10)),
               child: Text(
-                v.depositIsCredit
-                    ? 'This table has a minimum spend of ${money(t.minSpendCents)}. Your ${money(t.depositCents)} deposit counts toward it, so ${money((t.minSpendCents - t.depositCents) < 0 ? 0 : t.minSpendCents - t.depositCents)} is left to spend at the venue.'
-                    : 'This table has a minimum spend of ${money(t.minSpendCents)}, spent at the venue. Your ${money(t.depositCents)} deposit does not count toward it.',
+                minSpendNote(
+                  minSpendCents: t.minSpendCents,
+                  depositCents: t.depositCents,
+                  creditedCents: creditedDepositCents(depositCents: t.depositCents, depositIsCredit: v.depositIsCredit, terms: v.depositTerms),
+                  money: money,
+                ),
                 key: const Key('min-spend-note'),
                 style: theme.textTheme.bodySmall,
               ),

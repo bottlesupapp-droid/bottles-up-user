@@ -194,6 +194,14 @@ class FakeWebsite {
   }
 }
 
+/// A deposit that is a combination, as the website keeps it in `deposit_terms` (whole percents that add up to 100).
+Map<String, dynamic> combinationTerms(int fee, int credit, int admission) => {
+      'purpose': 'combination',
+      'recipient': 'venue',
+      'venue_pct': 100,
+      'parts': {'reservation_fee_pct': fee, 'minimum_spend_credit_pct': credit, 'admission_pct': admission},
+    };
+
 // A few rows the tests share, shaped like the website's.
 Map<String, dynamic> eventRow({
   String id = 'e1',
@@ -206,11 +214,12 @@ Map<String, dynamic> eventRow({
   String? category = 'Nightlife',
   String venue = 'Club A',
   List<Object> lineup = const ['DJ One', {'name': 'DJ Two'}],
+  String description = 'A big night out.',
 }) =>
     {
       'id': id,
       'title': title,
-      'description': 'A big night out.',
+      'description': description,
       'venue_name': venue,
       'address': '1 King St W, Toronto',
       'start_date': start,
@@ -291,6 +300,7 @@ Map<String, dynamic> venueRow({
   String name = 'Club A',
   String mode = 'pay_ahead',
   bool credit = false,
+  Object? depositTerms,
   int taxBps = 1300,
   String? start,
   String? end,
@@ -317,6 +327,7 @@ Map<String, dynamic> venueRow({
       'show_bottle_images': true,
       'bottle_payment_mode': mode,
       'deposit_is_credit': credit,
+      'deposit_terms': depositTerms,
       'booking_start_date': start,
       'booking_end_date': end,
       'site_table_types': tables ?? [tableTypeRow(venueId: id)],

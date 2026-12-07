@@ -96,6 +96,8 @@ void main() {
 
     test('the booking mode, the credit switch and the pictures are read; an unknown mode is pay ahead', () {
       expect(parseVenue(venueRow(mode: 'both'))!.bottlePaymentMode, BottlePaymentMode.both);
+      expect(parseVenue(venueRow())!.depositTerms, isNull, reason: 'a venue that never set any has none');
+      expect(parseVenue(venueRow(depositTerms: combinationTerms(30, 50, 20)))!.depositTerms, combinationTerms(30, 50, 20), reason: 'the deposit terms are kept as the website keeps them');
       expect(parseVenue(venueRow(mode: 'pay_at_club', credit: true))!.depositIsCredit, isTrue);
       expect(parseVenue(venueRow(mode: 'whatever'))!.bottlePaymentMode, BottlePaymentMode.payAhead);
       expect(parseVenue(venueRow(cover: 'https://img.example/c.jpg'))!.picture, 'https://img.example/c.jpg');
