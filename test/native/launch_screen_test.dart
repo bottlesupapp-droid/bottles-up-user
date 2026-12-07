@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:bottles_up_user/theme/app_theme.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // The blank white screen before the splash (seen in the screen recordings of 1 Dec 2026): the native launch screens of iOS and Android were white, the splash paints the theme's surface colour.
