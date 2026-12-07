@@ -272,13 +272,14 @@ void main() {
       expect(viewedTickets, 1);
     });
 
-    testWidgets('by default, View in My Night opens the My Night tab on the tables, and for tickets on the tickets', (tester) async {
+    testWidgets('by default, View in My Night lands on Profile, where My Night is, opens it on the side that was just paid for, and keeps the tab for when the page is closed', (tester) async {
       site.functions['site-booking-status'] = (b) => (status: 200, body: paidBookingAnswer());
       late ProviderContainer container;
       Future<void> run(PaymentWaitArgs args) async {
         final router = GoRouter(routes: [
           GoRoute(path: '/', builder: (c, s) => PaymentScreen(args: args, interval: const Duration(seconds: 1))),
           GoRoute(path: '/home', builder: (c, s) => const Scaffold(body: Text('home', key: Key('home')))),
+          GoRoute(path: '/me/bookings', builder: (c, s) => const Scaffold(body: Text('my bookings', key: Key('my-bookings-page')))),
         ]);
         tester.view.physicalSize = const Size(800, 2200);
         tester.view.devicePixelRatio = 1;
@@ -296,12 +297,12 @@ void main() {
       container = ProviderContainer(overrides: [siteClientProvider.overrideWithValue(site.client)]);
       addTearDown(container.dispose);
       await run(tableArgs());
-      expect(find.byKey(const Key('home')), findsOneWidget);
-      expect(container.read(mainNavIndexProvider), MainTab.bookings);
+      expect(find.byKey(const Key('my-bookings-page')), findsOneWidget, reason: 'Bookings is no tab: My bookings is a page of its own');
+      expect(container.read(mainNavIndexProvider), MainTab.profile);
       expect(container.read(bookingsSegmentProvider), BookingsSegment.tables);
     });
 
-    testWidgets('where Bookings is not a tab (the social layout), paid tickets open the tickets page, and a table still its own page', (tester) async {
+    testWidgets('paid tickets open the tickets page (Bookings is no tab, in either layout), and a table still its own page', (tester) async {
       site.rpcs['site_features'] = (_) => ok({'social': true});
       site.functions['site-booking-status'] = (b) => (status: 200, body: paidAnswer());
       final router = GoRouter(routes: [

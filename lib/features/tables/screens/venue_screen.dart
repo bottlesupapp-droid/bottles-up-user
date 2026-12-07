@@ -1,3 +1,5 @@
+import '../../../core/ui/bu_kit.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../social/widgets/reviews_widgets.dart';
 import '../../../site/models/review.dart';
 import '../widgets/venue_facts.dart';
@@ -164,12 +166,12 @@ class _VenueScreenState extends ConsumerState<VenueScreen> {
       children: [
         NetworkPicture(url: venue.picture, height: 200, width: double.infinity, radius: 0),
         Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(BuSpace.page),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (venue.category != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(venue.category!.toUpperCase(), style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.primary, letterSpacing: 1.2))),
-              Text(venue.name, key: const Key('venue-title'), style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+              if (venue.category != null) Padding(padding: const EdgeInsets.only(bottom: 4), child: BuEyebrow(venue.category!)),
+              Text(venue.name, key: const Key('venue-title'), style: theme.textTheme.displaySmall),
               const SizedBox(height: 8),
               for (final (key, icon, text) in info)
                 Padding(
@@ -183,7 +185,7 @@ class _VenueScreenState extends ConsumerState<VenueScreen> {
               VenueFactsSection(venue: venue),
               ReviewsSection(kind: ReviewKind.venue, targetId: venue.id),
               const SizedBox(height: 20),
-              Text('Pick a date and time', style: theme.textTheme.titleMedium),
+              const BuSectionHeader(eyebrow: 'Reserve', title: 'Pick a date and time'),
               const SizedBox(height: 8),
               if (_nightNote != null && night == null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_nightNote!, key: const Key('night-note'), style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error))),
               if (!venue.isBookable)
@@ -229,7 +231,7 @@ class _VenueScreenState extends ConsumerState<VenueScreen> {
               const SizedBox(height: 20),
               Row(
                 children: [
-                  Expanded(child: Text('Tables', style: theme.textTheme.titleMedium)),
+                  const Expanded(child: BuSectionHeader(title: 'Tables')),
                   if (availability != null && availability.isLoading) const Text('Checking availability...', key: Key('checking')),
                 ],
               ),
@@ -335,7 +337,7 @@ class _TableTile extends StatelessWidget {
             Row(
               children: [
                 Expanded(child: Text(table.name, key: Key('table-name-${table.id}'), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
-                if (table.badgeLabel != null) Chip(label: Text(table.badgeLabel!), visualDensity: VisualDensity.compact),
+                if (table.badgeLabel != null) BuStatusPill(table.badgeLabel!, tone: BuTone.brand),
               ],
             ),
             const SizedBox(height: 4),

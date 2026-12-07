@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_tokens.dart';
 import '../../../site/models/checkout.dart';
-import '../../../site/models/features.dart';
 import '../../../site/money.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../../site/site_error.dart';
@@ -147,7 +147,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
     go(context);
   }
 
-  /// To the Bookings tab, on the side that was just paid for. A table that was just booked opens its own page (the night, the guests, the bottles), found by its confirmation code.
+  /// To My Night, on the side that was just paid for. A table that was just booked opens its own page (the night, the guests, the bottles), found by its confirmation code.
   Future<void> _openBookings(BuildContext c) async {
     final isTable = widget.args.kind == PaymentKind.table;
     ref.read(bookingsSegmentProvider.notifier).state = isTable ? BookingsSegment.tables : BookingsSegment.tickets;
@@ -166,12 +166,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
       }
     }
     if (!c.mounted) return;
-    final social = ref.read(featureOnProvider(Feature.social));
     c.go('/home');
     if (bookingId != null) {
       c.push('/bookings/$bookingId');
-    } else if (social) {
-      // The social layout has no Bookings tab: the tickets are a page of their own.
+    } else {
+      // Neither layout has a bookings tab (it is under Profile, "My Night"): the tickets are a page of their own.
       c.push('/me/bookings');
     }
   }
@@ -222,7 +221,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
     return SingleChildScrollView(
       child: Column(
         children: [
-          const Icon(Icons.check_circle, size: 56, color: Colors.green, key: Key('payment-done')),
+          Icon(Icons.check_circle, size: 56, color: context.bu.green, key: const Key('payment-done')),
           const SizedBox(height: 12),
           Text('You are going!', style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
@@ -251,7 +250,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
     return SingleChildScrollView(
       child: Column(
         children: [
-          const Icon(Icons.check_circle, size: 56, color: Colors.green, key: Key('payment-done')),
+          Icon(Icons.check_circle, size: 56, color: context.bu.green, key: const Key('payment-done')),
           const SizedBox(height: 12),
           Text('Your table is booked!', style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),

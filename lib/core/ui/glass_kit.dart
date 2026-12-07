@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 
+import '../theme/app_tokens.dart';
+
 // ── Brand palette ─────────────────────────────────────────────────────────────
 const Color _kOrange = Color(0xFFFF6B00);
 const Color _kOrangeGlow = Color(0x33FF6B00); // 20 % orange
@@ -187,8 +189,10 @@ class _GlassButtonState extends State<GlassButton>
   }
 }
 
-// ── GlassBottomNavBar ─────────────────────────────────────────────────────────
-/// Floating pill-shaped bottom nav with Liquid Glass effect.
+// ── GlassBottomNavBar ───────────────────────────────────────────────────
+/// The bottom bar, in the look of the prototype: a flat bar the width of the screen, the canvas at 94% over a blur, a one-pixel line on top, an icon
+/// over a 12-point label for each page, the current page in the brand orange, and a "Create" button as a small orange tile. (The class keeps its old
+/// name and keys, so the shell and its tests do not change.)
 class GlassBottomNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -203,45 +207,17 @@ class GlassBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bu = context.bu;
     final bottom = MediaQuery.of(context).padding.bottom;
-    return Padding(
-      padding: EdgeInsets.only(
-          left: 20, right: 20, bottom: bottom + 14, top: 0),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(36),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-          child: Container(
-            height: 68,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Colors.white.withValues(alpha: 0.10),
-                  const Color(0xFF171214).withValues(alpha: 0.70),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(36),
-              border: Border.all(
-                color: _kGlassBorder,
-                width: 0.8,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.3),
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
-                ),
-                BoxShadow(
-                  color: _kOrange.withValues(alpha: 0.08),
-                  blurRadius: 40,
-                  spreadRadius: 4,
-                ),
-              ],
-            ),
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+        child: Container(
+          padding: EdgeInsets.fromLTRB(BuSpace.m, BuSpace.s, BuSpace.m, bottom > 10 ? bottom : 10),
+          decoration: BoxDecoration(color: bu.bar, border: Border(top: BorderSide(color: bu.line))),
+          child: SizedBox(
+            height: 54,
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: List.generate(items.length, (i) {
                 return _GlassNavItemWidget(
                   item: items[i],
@@ -270,6 +246,7 @@ class _GlassNavItemWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bu = context.bu;
     if (item.isAction) {
       return Expanded(
         child: Semantics(
@@ -281,81 +258,39 @@ class _GlassNavItemWidget extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             child: Center(
               child: Container(
-                width: 46,
-                height: 46,
+                width: 42,
+                height: 32,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [_kOrange, Color(0xFFFF9248)]),
-                  boxShadow: [BoxShadow(color: _kOrange.withValues(alpha: 0.4), blurRadius: 14)],
+                  color: bu.orange,
+                  borderRadius: BorderRadius.circular(11),
+                  boxShadow: [BoxShadow(color: bu.orange.withValues(alpha: 0.22), blurRadius: 20, offset: const Offset(0, 7))],
                 ),
-                child: Icon(item.icon, color: Colors.white, size: 26),
+                child: Icon(item.icon, color: bu.onOrange, size: 22),
               ),
             ),
           ),
         ),
       );
     }
+    final color = isSelected ? bu.orange : bu.muted;
     return Expanded(
       child: GestureDetector(
         key: Key('nav-${item.label.toLowerCase()}'),
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeOutCubic,
-          margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-          decoration: isSelected
-              ? BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      _kOrange.withValues(alpha: 0.30),
-                      _kOrange.withValues(alpha: 0.15),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: _kOrange.withValues(alpha: 0.45),
-                    width: 0.8,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _kOrange.withValues(alpha: 0.25),
-                      blurRadius: 12,
-                      spreadRadius: 0,
-                    ),
-                  ],
-                )
-              : null,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Badge(
-                isLabelVisible: item.badge > 0,
-                label: Text(item.badge > 99 ? '99+' : '${item.badge}', key: Key('nav-badge-${item.label.toLowerCase()}')),
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  child: Icon(
-                    isSelected ? item.activeIcon : item.icon,
-                    key: ValueKey(isSelected),
-                    color: isSelected ? _kOrange : Colors.white.withValues(alpha: 0.55),
-                    size: 22,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 2),
-              AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 200),
-                style: TextStyle(
-                  color: isSelected ? _kOrange : Colors.white.withValues(alpha: 0.50),
-                  fontSize: 10,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                ),
-                child: Text(item.label),
-              ),
-            ],
-          ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Badge(
+              isLabelVisible: item.badge > 0,
+              backgroundColor: bu.orange,
+              textColor: bu.onOrange,
+              label: Text(item.badge > 99 ? '99+' : '${item.badge}', key: Key('nav-badge-${item.label.toLowerCase()}')),
+              child: Icon(isSelected ? item.activeIcon : item.icon, color: color, size: 24),
+            ),
+            const SizedBox(height: 3),
+            Text(item.label, style: TextStyle(color: color, fontSize: 12, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500), maxLines: 1),
+          ],
         ),
       ),
     );

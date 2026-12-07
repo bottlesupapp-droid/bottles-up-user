@@ -58,6 +58,7 @@ flutter:
     - assets/
     - assets/app_logo.jpg
     - assets/app_logo.svg
+    - assets/brand/
 
   fonts:
     - family: Inter

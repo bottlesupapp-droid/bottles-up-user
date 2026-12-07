@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/ui/bu_kit.dart';
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/review.dart';
 import '../../../site/models/venue.dart';
@@ -37,7 +39,6 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   @override
   Widget build(BuildContext context) {
     final venues = ref.watch(venuesProvider);
-    final theme = Theme.of(context);
     return SafeArea(
       bottom: false,
       child: venues.when(
@@ -56,12 +57,10 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
               key: const Key('tables-list'),
               controller: widget.scrollController,
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+              padding: const EdgeInsets.fromLTRB(BuSpace.page, BuSpace.l, BuSpace.page, 120),
               children: [
-                Text('VIP tables', style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                Text('Reserve a table, add bottles, skip the line.', style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                const SizedBox(height: 12),
+                const BuPageHeader(eyebrow: 'Reserve', title: 'VIP tables', intro: 'Reserve a table, add bottles, skip the line.'),
+                const SizedBox(height: BuSpace.m),
                 TextField(
                   key: const Key('tables-search'),
                   controller: _search,
@@ -70,7 +69,6 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                     hintText: 'Search venues or tables',
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: _search.text.isEmpty ? null : IconButton(key: const Key('tables-search-clear'), icon: const Icon(Icons.close), onPressed: () => setState(() => _search.clear())),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                 ),
                 const SizedBox(height: 14),

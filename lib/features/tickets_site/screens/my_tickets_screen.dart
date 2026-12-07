@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/ui/bu_kit.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/ticket_order.dart';
 import '../../../site/providers/site_providers.dart';
@@ -41,11 +43,11 @@ class MyTicketsScreen extends ConsumerWidget {
               key: const Key('my-tickets'),
               controller: scrollController,
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(16, embedded ? 4 : 16, 16, 120),
+              padding: EdgeInsets.fromLTRB(BuSpace.page, embedded ? BuSpace.m : BuSpace.l, BuSpace.page, 120),
               children: [
                 if (!embedded) ...[
-                  Text('My tickets', style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 12),
+                  const BuPageHeader(eyebrow: 'Yours', title: 'My tickets'),
+                  const SizedBox(height: BuSpace.m),
                 ],
                 if (all.isEmpty)
                   const SizedBox(height: 420, child: EmptyState(icon: Icons.confirmation_number_outlined, title: 'No tickets yet', text: 'Tickets you buy appear here, with the QR code to show at the door.'))
@@ -78,7 +80,7 @@ class _Heading extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(top: 12, bottom: 8), child: Text(text, style: Theme.of(context).textTheme.titleMedium));
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(top: BuSpace.m, bottom: BuSpace.s), child: BuSectionHeader(title: text));
 }
 
 class _OrderCard extends StatelessWidget {
@@ -114,7 +116,7 @@ class _OrderCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (chip != null) Chip(key: Key('order-chip-${order.id}'), label: Text(chip), visualDensity: VisualDensity.compact) else const Icon(Icons.qr_code_2),
+              if (chip != null) BuStatusPill(chip, key: Key('order-chip-${order.id}'), tone: order.isRefunded ? BuTone.attention : BuTone.neutral) else const Icon(Icons.qr_code_2),
             ],
           ),
         ),

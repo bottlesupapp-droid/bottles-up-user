@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/ticket_order.dart';
 import '../../../site/money.dart';
@@ -99,7 +100,7 @@ class _TicketScreenState extends ConsumerState<TicketScreen> {
     final usable = o.isPaid && !o.isUsed && !o.isPast(now);
     return ListView(
       key: const Key('ticket-page'),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(BuSpace.page),
       children: [
         Text(o.eventTitle, key: const Key('ticket-event'), style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800), textAlign: TextAlign.center),
         const SizedBox(height: 6),

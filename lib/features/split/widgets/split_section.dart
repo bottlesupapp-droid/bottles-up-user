@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/ui/bu_kit.dart';
 import '../../../site/models/split.dart';
 import '../../../site/models/table_booking.dart';
 import '../../../site/money.dart';
@@ -148,7 +149,12 @@ class _Plan extends StatelessWidget {
                 Expanded(child: Text(s.payer?.displayName ?? 'A friend', key: Key('split-share-${s.id}'))),
                 Text(money(s.amountCents)),
                 const SizedBox(width: 10),
-                Chip(key: Key('split-share-state-${s.id}'), label: Text(s.state.label), visualDensity: VisualDensity.compact),
+                BuStatusPill(s.state.label, key: Key('split-share-state-${s.id}'), tone: switch (s.state) {
+                  ShareState.paid => BuTone.good,
+                  ShareState.unpaid || ShareState.pending || ShareState.refunding => BuTone.attention,
+                  ShareState.expired || ShareState.cancelled || ShareState.declined => BuTone.bad,
+                  ShareState.refunded => BuTone.neutral,
+                }),
               ]),
             ),
           const Divider(height: 20),

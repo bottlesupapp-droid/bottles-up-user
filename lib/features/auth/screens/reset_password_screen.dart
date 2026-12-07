@@ -1,9 +1,9 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import '../logic/password_reset_logic.dart';
@@ -49,9 +49,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Password updated. Sign in with your new password.'),
-            backgroundColor: Colors.green,
+          SnackBar(
+            content: const Text('Password updated. Sign in with your new password.'),
+            backgroundColor: context.bu.green,
           ),
         );
         context.go('/login');
@@ -61,7 +61,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(e is PasswordResetException ? e.message : resetProblemMessage(ResetProblem.other)),
-            backgroundColor: Colors.red,
+            backgroundColor: context.bu.red,
             duration: const Duration(seconds: 5),
           ),
         );
@@ -122,9 +122,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                               onPressed: () => context.go('/login'),
                               icon: const Icon(Iconsax.arrow_left),
                               style: IconButton.styleFrom(
-                                backgroundColor: Colors.white.withValues(alpha: 0.1),
+                                backgroundColor: context.bu.panel2,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(BuRadius.control),
                                 ),
                               ),
                             ),
@@ -145,11 +145,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                           
                           Text(
                             'Reset Password',
-                            style: GoogleFonts.syne(
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
+                            style: Theme.of(context).textTheme.displayMedium,
                             textAlign: TextAlign.center,
                           ),
                           
@@ -158,7 +154,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                           Text(
                             'Enter your new password below.',
                             style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                              color: Colors.white.withValues(alpha: 0.7),
+                              color: context.bu.muted,
                             ),
                             textAlign: TextAlign.center,
                           ),
@@ -178,7 +174,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                                     hintText: '••••••••',
                                     prefixIcon: const Icon(Iconsax.lock),
                                     border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(BuRadius.control),
                                     ),
                                     suffixIcon: IconButton(
                                       icon: Icon(
@@ -207,7 +203,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                                     hintText: '••••••••',
                                     prefixIcon: const Icon(Iconsax.lock),
                                     border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(BuRadius.control),
                                     ),
                                     suffixIcon: IconButton(
                                       icon: Icon(
@@ -237,12 +233,12 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                             style: FilledButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 16),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(BuRadius.control),
                               ),
                             ),
                             child: _isLoading
                                 ? LoadingAnimationWidget.inkDrop(
-                                    color: Colors.white,
+                                    color: context.bu.onOrange,
                                     size: 24,
                                   )
                                 : const Text('Update Password'),
@@ -333,13 +329,13 @@ class _ResetExpiredView extends StatelessWidget {
               const SizedBox(height: 24),
               Text(
                 'This reset has expired',
-                style: GoogleFonts.syne(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white),
+                style: Theme.of(context).textTheme.displayMedium,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
               Text(
                 'Reset links and codes work once and only for a short time. Ask for a new one.',
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: Colors.white.withValues(alpha: 0.7)),
+                style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: context.bu.muted),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 32),
@@ -348,7 +344,7 @@ class _ResetExpiredView extends StatelessWidget {
                 onPressed: () => context.go('/forgot-password'),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BuRadius.control)),
                 ),
                 child: const Text('Ask for a new email'),
               ),

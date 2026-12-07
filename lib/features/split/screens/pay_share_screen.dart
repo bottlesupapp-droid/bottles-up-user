@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/split.dart';
 import '../../../site/money.dart';
@@ -205,7 +206,7 @@ class _PayShareScreenState extends ConsumerState<PayShareScreen> with WidgetsBin
     };
     return ListView(
       key: const Key('share-details'),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(BuSpace.page),
       children: [
         Text('${r.host} asked you to pay your share', key: const Key('share-title'), style: theme.textTheme.titleLarge),
         const SizedBox(height: 4),
@@ -266,7 +267,7 @@ class _PayShareScreenState extends ConsumerState<PayShareScreen> with WidgetsBin
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.check_circle, size: 56, color: Colors.green, key: Key('share-done')),
+          Icon(Icons.check_circle, size: 56, color: context.bu.green, key: const Key('share-done')),
           const SizedBox(height: 12),
           Text('Your share is paid', style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
           const SizedBox(height: 6),
