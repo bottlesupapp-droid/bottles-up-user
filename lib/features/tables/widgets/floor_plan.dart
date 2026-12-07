@@ -94,3 +94,61 @@ class _Spot extends StatelessWidget {
     );
   }
 }
+
+/// The floor plan on a screen of its own, to pinch into: on the venue page the tables of a crowded plan are too small to read or tap. Tapping a free table closes this and carries on as it
+/// would on the page.
+class FloorPlanViewer extends StatelessWidget {
+  const FloorPlanViewer({super.key, required this.floor, required this.tables, required this.unavailable, required this.canPick, required this.onPick, this.picture});
+
+  final Floor floor;
+  final List<TableType> tables;
+  final Set<String> unavailable;
+  final bool canPick;
+  final void Function(TableType table) onPick;
+
+  /// As on [FloorPlan]: stands in for the picture in tests.
+  final Widget? picture;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      key: const Key('floor-viewer'),
+      appBar: AppBar(
+        title: Text(floor.label),
+        leading: IconButton(key: const Key('floor-viewer-close'), icon: const Icon(Icons.close), tooltip: 'Close', onPressed: () => Navigator.of(context).maybePop()),
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            if (!canPick) const Padding(padding: EdgeInsets.all(12), child: Text('Pick a date and time to see which tables are free.', key: Key('floor-viewer-pick-first'))),
+            Expanded(
+              child: LayoutBuilder(
+                // The plan keeps the screen's width and its own height (the spots are percentages of the picture, so it must not be squeezed to fit).
+                builder: (context, box) => InteractiveViewer(
+                  key: const Key('floor-viewer-zoom'),
+                  constrained: false,
+                  minScale: 1,
+                  maxScale: 5,
+                  child: SizedBox(
+                    width: box.maxWidth,
+                    child: FloorPlan(
+                      floor: floor,
+                      tables: tables,
+                      unavailable: unavailable,
+                      canPick: canPick,
+                      picture: picture,
+                      onPick: (table) {
+                        Navigator.of(context).pop();
+                        onPick(table);
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
