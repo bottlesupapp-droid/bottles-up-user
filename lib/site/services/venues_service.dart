@@ -75,6 +75,24 @@ class VenuesService {
     }
   }
 
+  /// Whether a sign can be asked for here. Read on its own rather than with the venue: if it cannot be read, no sign is offered and nothing else is affected.
+  Future<SignOffer> signOffer(String venueId) async {
+    try {
+      final venue = await _db.from('site_venues').select('sign_mode').eq('id', venueId).maybeSingle();
+      final mode = venue?['sign_mode'];
+      if (mode == 'all') return const SignOffer(allBottles: true);
+      if (mode != 'selected') return SignOffer.none;
+      final rows = await _db.from('site_bottles').select('id, sign_eligible').eq('venue_id', venueId);
+      return SignOffer(bottleIds: {
+        for (final r in rows)
+          if (r['sign_eligible'] == true && r['id'] is String) r['id'] as String,
+      });
+    } catch (error) {
+      logProblem('load bottle sign setting', error);
+      return SignOffer.none;
+    }
+  }
+
   /// The ids of the tables that are full for a night and arrival time: already booked, held for someone who is paying right now, or closed by the venue. [night] is the night the guest
   /// picked (the website works out the arrival day for an after-midnight time).
   Future<Set<String>> unavailableTables({required String venueId, required String night, required String slotId}) async {
