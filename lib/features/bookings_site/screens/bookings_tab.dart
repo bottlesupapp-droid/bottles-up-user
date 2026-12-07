@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/ui/bu_kit.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../site/providers/site_providers.dart';
+import '../../auth/widgets/add_email_panel.dart';
 import '../../main_navigation/providers/nav_index_provider.dart';
 import '../../tickets_site/screens/my_tickets_screen.dart';
 import 'my_table_bookings_screen.dart';
@@ -20,6 +22,7 @@ class BookingsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final segment = ref.watch(bookingsSegmentProvider);
+    final needsEmail = ref.watch(needsAccountEmailProvider);
     return SafeArea(
       bottom: false,
       child: Column(
@@ -31,27 +34,31 @@ class BookingsTab extends ConsumerWidget {
             )
           else
             const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: BuSpace.page),
-            child: SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<BookingsSegment>(
-                key: const Key('bookings-segments'),
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: BookingsSegment.tickets, label: Text('Tickets', key: Key('segment-tickets')), icon: Icon(Icons.confirmation_number_outlined)),
-                  ButtonSegment(value: BookingsSegment.tables, label: Text('Tables', key: Key('segment-tables')), icon: Icon(Icons.table_restaurant_outlined)),
-                ],
-                selected: {segment},
-                onSelectionChanged: (s) => ref.read(bookingsSegmentProvider.notifier).state = s.first,
+          if (needsEmail)
+            const Expanded(child: AddEmailPanel(why: 'Your tickets and tables are found by e-mail, so your account needs an address to show them.'))
+          else ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: BuSpace.page),
+              child: SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<BookingsSegment>(
+                  key: const Key('bookings-segments'),
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: BookingsSegment.tickets, label: Text('Tickets', key: Key('segment-tickets')), icon: Icon(Icons.confirmation_number_outlined)),
+                    ButtonSegment(value: BookingsSegment.tables, label: Text('Tables', key: Key('segment-tables')), icon: Icon(Icons.table_restaurant_outlined)),
+                  ],
+                  selected: {segment},
+                  onSelectionChanged: (s) => ref.read(bookingsSegmentProvider.notifier).state = s.first,
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: segment == BookingsSegment.tickets
-                ? MyTicketsScreen(key: const Key('tickets-list'), scrollController: scrollController, embedded: true, now: now)
-                : MyTableBookingsScreen(key: const Key('tables-list-mine'), scrollController: scrollController, embedded: true, now: now),
-          ),
+            Expanded(
+              child: segment == BookingsSegment.tickets
+                  ? MyTicketsScreen(key: const Key('tickets-list'), scrollController: scrollController, embedded: true, now: now)
+                  : MyTableBookingsScreen(key: const Key('tables-list-mine'), scrollController: scrollController, embedded: true, now: now),
+            ),
+          ],
         ],
       ),
     );

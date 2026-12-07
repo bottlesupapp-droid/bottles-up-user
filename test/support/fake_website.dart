@@ -70,7 +70,20 @@ class FakeWebsite {
   /// What the app asked to change on the signed-in account (`auth.updateUser`), and whether the website refuses it.
   final List<Map<String, dynamic>> accountUpdates = [];
   bool failAccountUpdates = false;
+
+  /// A particular refusal of an account change, such as an e-mail that another account already has.
+  ({int status, Object body})? accountUpdateError;
   Map<String, dynamic>? _signedInUser;
+  Map<String, dynamic>? _session;
+
+  /// How many times the app asked for a new sign-in token.
+  int sessionRefreshes = 0;
+
+  /// The person opens the link sent to a new e-mail address: from now on it is the account's.
+  void openEmailLink() {
+    final user = _signedInUser!;
+    user['email'] = user.remove('new_email');
+  }
 
   /// Paths storage will not sign (the website refuses them), and whether uploads fail.
   final Set<String> unsignable = {};
@@ -105,7 +118,7 @@ class FakeWebsite {
     String part(Object o) => base64Url.encode(utf8.encode(jsonEncode(o))).replaceAll('=', '');
     final exp = DateTime.now().add(const Duration(days: 3650)).millisecondsSinceEpoch ~/ 1000;
     final jwt = '${part({'alg': 'HS256', 'typ': 'JWT'})}.${part({'sub': id, 'exp': exp, 'role': 'authenticated'})}.signature';
-    await client.auth.recoverSession(jsonEncode({
+    await client.auth.recoverSession(jsonEncode(_session = {
       'access_token': jwt,
       'token_type': 'bearer',
       'expires_in': 3600,
@@ -186,9 +199,18 @@ class FakeWebsite {
       final body = Map<String, dynamic>.from(jsonDecode(request.body) as Map);
       accountUpdates.add(body);
       if (failAccountUpdates || failAllWith != null) return _json(request, failAllWith ?? 500, {'message': 'failed'});
+      final refusal = accountUpdateError;
+      if (refusal != null) return _json(request, refusal.status, refusal.body);
       final user = _signedInUser!;
+      // A new address is only noted until the link sent to it is opened ([openEmailLink]).
+      if (body['email'] != null) user['new_email'] = body['email'];
       user['user_metadata'] = {...user['user_metadata'] as Map, ...?body['data'] as Map?};
       return _json(request, 200, user);
+    }
+    if (segments.length == 3 && segments[0] == 'auth' && segments[2] == 'token' && request.method == 'POST') {
+      sessionRefreshes++;
+      if (failAllWith != null) return _json(request, failAllWith!, {'message': 'failed'});
+      return _json(request, 200, {..._session!, 'user': _signedInUser});
     }
     if (segments.length >= 3 && segments[0] == 'rest' && segments[1] == 'v1') {
       final table = segments[2];

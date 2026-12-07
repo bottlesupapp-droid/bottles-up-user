@@ -8,6 +8,7 @@ import '../../../site/models/checkout.dart';
 import '../../../site/models/site_event.dart';
 import '../../../site/money.dart';
 import '../../../site/providers/site_providers.dart';
+import '../../auth/widgets/add_email_panel.dart';
 import '../../../site/rules/ticket_rules.dart';
 import '../../../site/site_error.dart';
 import '../../../site/when.dart';
@@ -193,6 +194,7 @@ class _TicketPurchaseScreenState extends ConsumerState<TicketPurchaseScreen> {
           final acc = account.valueOrNull;
           if (account.isLoading) return const Center(child: CircularProgressIndicator());
           if (acc == null) {
+            if (ref.watch(needsAccountEmailProvider)) return const AddEmailPanel(why: 'Your tickets are sent by e-mail, so your account needs an address before you can buy.');
             return const EmptyState(icon: Icons.lock_outline, title: 'Sign in to buy tickets', text: 'Your tickets are sent to the email of your account.');
           }
           if (!_filled) {

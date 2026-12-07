@@ -21,6 +21,7 @@ import '../models/table_booking.dart';
 import '../models/venue.dart';
 import '../models/ticket_order.dart';
 import '../services/avatar_service.dart';
+import '../services/account_email_service.dart';
 import '../services/account_service.dart';
 import '../services/profile_completion_service.dart';
 import '../services/billing_service.dart';
@@ -61,6 +62,13 @@ final siteContactServiceProvider = Provider<SiteContactService>((ref) => SiteCon
 final accountServiceProvider = Provider<AccountService>((ref) => AccountService(ref.watch(siteClientProvider)));
 final avatarServiceProvider = Provider<AvatarService>((ref) => AvatarService(ref.watch(siteClientProvider)));
 final profileCompletionServiceProvider = Provider<ProfileCompletionService>((ref) => ProfileCompletionService(ref.watch(siteClientProvider)));
+final accountEmailServiceProvider = Provider<AccountEmailService>((ref) => AccountEmailService(ref.watch(siteClientProvider)));
+
+/// Signed in, but with no e-mail address (a phone sign-in). Buying, and seeing what was bought, both go by the account's confirmed address, so such an account is asked for one.
+final needsAccountEmailProvider = Provider.autoDispose<bool>((ref) {
+  final user = ref.watch(siteClientProvider).auth.currentUser;
+  return user != null && (user.email ?? '').isEmpty;
+});
 final postsServiceProvider = Provider<PostsService>((ref) => PostsService(ref.watch(siteClientProvider)));
 final reviewsServiceProvider = Provider<ReviewsService>((ref) => ReviewsService(ref.watch(siteClientProvider)));
 final inboxServiceProvider = Provider<InboxService>((ref) => InboxService(ref.watch(siteClientProvider)));
