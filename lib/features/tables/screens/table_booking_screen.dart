@@ -10,6 +10,7 @@ import '../../../site/models/checkout.dart';
 import '../../../site/models/venue.dart';
 import '../../../site/money.dart';
 import '../../../site/providers/site_providers.dart';
+import '../../auth/widgets/add_email_panel.dart';
 import '../../../site/read.dart';
 import '../../../site/rules/deposit_rules.dart';
 import '../../../site/rules/table_rules.dart';
@@ -243,6 +244,7 @@ class _TableBookingScreenState extends ConsumerState<TableBookingScreen> {
           if (account.isLoading) return const Center(child: CircularProgressIndicator());
           final acc = account.valueOrNull;
           if (acc == null) {
+            if (ref.watch(needsAccountEmailProvider)) return const AddEmailPanel(why: 'Your confirmation is sent by e-mail, so your account needs an address before you can book.');
             return const EmptyState(icon: Icons.lock_outline, title: 'Sign in to book a table', text: 'Your confirmation is sent to the email of your account.');
           }
           if (!_filled) {
