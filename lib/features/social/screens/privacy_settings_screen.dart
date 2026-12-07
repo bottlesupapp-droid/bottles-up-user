@@ -8,6 +8,7 @@ import '../../../site/models/social_profile.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../../site/rules/notification_rules.dart';
 import '../../../site/site_error.dart';
+import '../widgets/guest_list_setting.dart';
 import '../widgets/profile_widgets.dart';
 
 /// Privacy and notifications for the profile the person is acting as: whether the account is private, who they have blocked, what they are told about, and where the rules are.
@@ -69,6 +70,7 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
             else
               const ListTile(key: Key('business-public'), leading: Icon(Icons.public), title: Text('Business profiles are always public'), subtitle: Text('Anyone can find and follow them.')),
             if (actor.isPrivate && !actor.isBusiness) ListTile(key: const Key('goto-requests'), leading: const Icon(Icons.person_add_alt_outlined), title: const Text('Follow requests'), trailing: const Icon(Icons.chevron_right), onTap: () => context.push('/people/requests')),
+            if (!actor.isBusiness) GuestListSetting(actor: actor.id),
             if (ref.watch(featureOnProvider(Feature.membersOnly))) ListTile(key: const Key('goto-members'), leading: const Icon(Icons.star_outline), title: const Text('Members Only list'), subtitle: const Text('Who can see your Members Only posts'), trailing: const Icon(Icons.chevron_right), onTap: () => context.push('/me/members')),
             ListTile(key: const Key('goto-blocked'), leading: const Icon(Icons.block), title: const Text('Blocked profiles'), subtitle: const Text('Blocking someone hides all of their profiles from you, and yours from them.'), trailing: const Icon(Icons.chevron_right), onTap: () => context.push('/people/blocked')),
             ListTile(key: const Key('goto-edit-profile'), leading: const Icon(Icons.edit_outlined), title: const Text('Edit profile'), trailing: const Icon(Icons.chevron_right), onTap: () => context.push('/me/setup')),

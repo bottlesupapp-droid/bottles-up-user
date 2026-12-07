@@ -45,8 +45,8 @@ void main() {
     expect(find.text('19+'), findsOneWidget);
     expect(find.text('ID required'), findsOneWidget);
     expect(find.byKey(const Key('event-over')), findsNothing);
-    final r = site.forTable('site_events').single;
-    expect(r.query['id'], 'eq.e1');
+    // The event, and its extras: both for this one.
+    expect(site.forTable('site_events').map((r) => r.query['id']), ['eq.e1', 'eq.e1']);
   });
 
   testWidgets('a description written with stars shows bullets and bold words, not the stars', (tester) async {

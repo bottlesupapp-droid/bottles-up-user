@@ -96,7 +96,15 @@ void main() {
     expectColumns('site_table_booking_bottle_substitutions', plain(site.forTable('site_table_booking_bottle_substitutions').single.query['select']!));
   });
 
-  test('the only columns read that are newer than the snapshot are the bottle sign setting\'s', () async {
+  test('"Your night" and house rules are newer than the snapshot and read on their own, so a database without them only leaves them off', () async {
+    // Website migration 20261209100000_event_content_guest_list, not applied yet.
+    final site = FakeWebsite()..tables['site_events'] = [eventRow()];
+    await SiteEventsService(site.client).extras('e1');
+    final read = plain(site.forTable('site_events').single.query['select']!);
+    expect(read, {'house_rules', 'itinerary'});
+  });
+
+  test('apart from those, the only columns read that are newer than the snapshot are the bottle sign setting\'s', () async {
     // Website migration 20261116100000_bottle_signs, applied to production on 31 Oct 2026, a week after the snapshot was taken. Both are read on their own (VenuesService.signOffer),
     // so if production ever lacks them the app only stops offering a sign.
     const newer = {'site_venues': 'sign_mode', 'site_bottles': 'sign_eligible'};

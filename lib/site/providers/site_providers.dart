@@ -28,6 +28,7 @@ import '../services/billing_service.dart';
 import '../services/booking_actions_service.dart';
 import '../services/caption_ideas_service.dart';
 import '../services/features_service.dart';
+import '../services/event_people_service.dart';
 import '../services/inbox_service.dart';
 import '../services/jobs_service.dart';
 import '../services/recognition_service.dart';
@@ -71,6 +72,7 @@ final needsAccountEmailProvider = Provider.autoDispose<bool>((ref) {
 });
 final postsServiceProvider = Provider<PostsService>((ref) => PostsService(ref.watch(siteClientProvider)));
 final reviewsServiceProvider = Provider<ReviewsService>((ref) => ReviewsService(ref.watch(siteClientProvider)));
+final eventPeopleServiceProvider = Provider<EventPeopleService>((ref) => EventPeopleService(ref.watch(siteClientProvider)));
 final inboxServiceProvider = Provider<InboxService>((ref) => InboxService(ref.watch(siteClientProvider)));
 final captionIdeasServiceProvider = Provider<CaptionIdeasService>((ref) => CaptionIdeasService(ref.watch(siteClientProvider)));
 final splitServiceProvider = Provider<SplitService>((ref) => SplitService(ref.watch(siteClientProvider)));
@@ -293,6 +295,36 @@ final upcomingEventsProvider = FutureProvider.autoDispose<List<SiteEvent>>((ref)
 
 /// One event with its ticket types.
 final eventProvider = FutureProvider.autoDispose.family<SiteEvent?, String>((ref, id) => ref.watch(siteEventsServiceProvider).event(id));
+
+/// "Your night" and house rules for an event page.
+final eventExtrasProvider = FutureProvider.autoDispose.family<EventExtras, String>((ref, id) => ref.watch(siteEventsServiceProvider).extras(id));
+
+/// The person's own profile (never a business they act as): tickets, and so guest lists, are the person's.
+final ownProfileProvider = Provider<SocialProfile?>((ref) {
+  for (final p in ref.watch(myProfilesProvider).valueOrNull ?? const <SocialProfile>[]) {
+    if (!p.isBusiness && !p.suspended) return p;
+  }
+  return null;
+});
+
+/// Who else is going to an event. Closed while the social side is off or the person has no profile.
+final guestListProvider = FutureProvider.autoDispose.family<GuestList, String>((ref, event) {
+  if (!ref.watch(featureOnProvider(Feature.social))) return const GuestList();
+  final me = ref.watch(ownProfileProvider);
+  if (me == null) return const GuestList();
+  return ref.watch(eventPeopleServiceProvider).guestList(actor: me.id, event: event);
+});
+
+/// The profile of whoever put an event on, when they have one.
+final eventOrganizerProvider = FutureProvider.autoDispose.family<SocialProfile?, String>((ref, event) {
+  if (!ref.watch(featureOnProvider(Feature.social))) return null;
+  final me = ref.watch(ownProfileProvider);
+  if (me == null) return null;
+  return ref.watch(eventPeopleServiceProvider).organizer(actor: me.id, event: event);
+});
+
+/// Is the person shown on guest lists?
+final onGuestListsProvider = FutureProvider.autoDispose.family<bool, String>((ref, actor) => ref.watch(eventPeopleServiceProvider).shownOnGuestLists(actor));
 
 /// The signed-in person's paid and refunded orders of tickets.
 /// The published venues with tables, for the Tables tab.

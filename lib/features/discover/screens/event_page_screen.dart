@@ -7,7 +7,6 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../site/models/review.dart';
 import '../../social/widgets/reviews_widgets.dart';
 
-import '../../../shared/widgets/flyer.dart';
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/site_event.dart';
 import '../../../site/models/ticket_order.dart';
@@ -20,6 +19,7 @@ import '../../../site/site_config.dart';
 import '../../../site/site_error.dart';
 import '../../../site/when.dart';
 import '../logic/calendar.dart';
+import '../widgets/event_content.dart';
 import '../widgets/event_description.dart';
 import '../widgets/event_skeletons.dart';
 
@@ -110,6 +110,7 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
       if (t.id == _tierId) chosen = t;
     }
     final block = chosen == null ? null : tierBlock(chosen, unlocked: true);
+    final extras = ref.watch(eventExtrasProvider(e.id)).valueOrNull ?? const EventExtras();
     // A ticket list that cannot be loaded only means no "You're going" box; the event itself still shows.
     final mine = over
         ? const <TicketOrder>[]
@@ -124,7 +125,7 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
             key: const Key('event-page'),
             padding: const EdgeInsets.only(bottom: 24),
             children: [
-              FlyerImage(url: e.picture),
+              EventPhotos(event: e),
               Padding(
                 padding: const EdgeInsets.all(BuSpace.page),
                 child: Column(
@@ -165,6 +166,7 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
                         child: const Text('This event has ended.'),
                       ),
                     if (mine.isNotEmpty) _Going(orders: mine, onShow: (o) => (widget.onShowTicket ?? (c, order) => c.push('/tickets/${order.id}'))(context, o)),
+                    if (mine.isNotEmpty) WhosGoing(eventId: e.id),
                     const SizedBox(height: 24),
                     const BuSectionHeader(eyebrow: 'On sale', title: 'Tickets'),
                     const SizedBox(height: 10),
@@ -182,6 +184,10 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
                       const SizedBox(height: 16),
                       EventDescription(key: const Key('event-description'), text: e.description),
                     ],
+                    if (extras.night.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      YourNight(lines: extras.night),
+                    ],
                     if (e.lineup.isNotEmpty) ...[
                       const SizedBox(height: 20),
                       const BuSectionHeader(title: 'Line-up'),
@@ -194,6 +200,13 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
                       const SizedBox(height: 6),
                       for (final g in e.goodToKnow) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('•  '), Expanded(child: Text(g))])),
                     ],
+                    if (extras.houseRules.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      const BuSectionHeader(title: 'House rules'),
+                      const SizedBox(height: 6),
+                      for (final r in extras.houseRules) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('•  '), Expanded(child: Text(r))])),
+                    ],
+                    OrganizerCard(event: e),
                     ReviewsSection(kind: ReviewKind.event, targetId: e.id),
                   ],
                 ),
