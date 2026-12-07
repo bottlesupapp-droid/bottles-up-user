@@ -1,3 +1,5 @@
+import 'package:bottles_up_user/core/ui/bu_kit.dart';
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -47,17 +49,35 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final searching = _query.trim().length >= 2;
     return Scaffold(
       appBar: AppBar(
-        title: TextField(
-          key: const Key('explore-search'),
-          controller: _search,
-          textInputAction: TextInputAction.search,
-          decoration: const InputDecoration(hintText: 'Search events, venues and people', border: InputBorder.none),
-          onChanged: (v) => setState(() => _query = v),
+        titleSpacing: BuSpace.page,
+        title: const BuWordmark(height: 28),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(66),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(BuSpace.page, 0, BuSpace.page, BuSpace.m),
+            child: TextField(
+              key: const Key('explore-search'),
+              controller: _search,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Search events, venues and people',
+                isDense: true,
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        key: const Key('explore-clear'),
+                        icon: const Icon(Icons.close),
+                        onPressed: () => setState(() {
+                          _search.clear();
+                          _query = '';
+                        }),
+                      ),
+              ),
+              onChanged: (v) => setState(() => _query = v),
+            ),
+          ),
         ),
-        actions: [if (_search.text.isNotEmpty) IconButton(key: const Key('explore-clear'), icon: const Icon(Icons.close), onPressed: () => setState(() {
-              _search.clear();
-              _query = '';
-            }))],
       ),
       body: events.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -74,7 +94,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           final categories = categoriesOf(allEvents);
           return ListView(
             key: const Key('explore-page'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+            padding: const EdgeInsets.fromLTRB(BuSpace.page, BuSpace.xs, BuSpace.page, 96),
             children: [
               if (hotVenues.isNotEmpty) ...[
                 const _Heading('Hot venues', key: Key('hot-venues-heading')),
@@ -94,25 +114,24 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   ]),
                 ),
               ],
-              ListTile(
-                key: const Key('open-professionals'),
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.groups_2_outlined),
-                title: const Text('DJs, photographers and more'),
-                subtitle: const Text('Find a professional for your night'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push('/explore/professionals'),
-              ),
-              if (ref.watch(featureOnProvider(Feature.jobs)))
-                ListTile(
-                  key: const Key('open-opportunities'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.work_outline),
-                  title: const Text('Opportunities'),
-                  subtitle: const Text('Jobs, shifts and gigs from businesses'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push('/jobs'),
+              const SizedBox(height: BuSpace.l),
+              BuListCard(children: [
+                BuListRow(
+                  key: const Key('open-professionals'),
+                  icon: Icons.groups_2_outlined,
+                  title: 'DJs, photographers and more',
+                  subtitle: 'Find a professional for your night',
+                  onTap: () => context.push('/explore/professionals'),
                 ),
+                if (ref.watch(featureOnProvider(Feature.jobs)))
+                  BuListRow(
+                    key: const Key('open-opportunities'),
+                    icon: Icons.work_outline,
+                    title: 'Opportunities',
+                    subtitle: 'Jobs, shifts and gigs from businesses',
+                    onTap: () => context.push('/jobs'),
+                  ),
+              ]),
               const _Heading('Events'),
               Wrap(spacing: 8, children: [
                 for (final f in DateFilter.values)
@@ -171,7 +190,7 @@ class _Heading extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(0, 16, 0, 8), child: Text(text, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)));
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(0, BuSpace.xl, 0, BuSpace.m), child: BuSectionHeader(title: text));
 }
 
 class _MiniCard extends StatelessWidget {

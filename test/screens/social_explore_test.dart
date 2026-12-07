@@ -43,7 +43,6 @@ void main() {
 
   testWidgets('narrowing events by price, tickets left, category and when', (tester) async {
     await open(tester);
-    await tester.tap(find.byKey(const Key('explore-page')).first);
     for (final id in ['e1', 'e2', 'e3']) {
       await tester.scrollUntilVisible(find.byKey(Key('event-$id')), 300, scrollable: find.byType(Scrollable).last);
       expect(find.byKey(Key('event-$id')), findsOneWidget);

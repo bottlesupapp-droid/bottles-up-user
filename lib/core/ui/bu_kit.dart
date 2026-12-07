@@ -422,3 +422,21 @@ class BuAlwaysDark extends StatelessWidget {
         child: Theme(data: AppTheme.darkTheme, child: child),
       );
 }
+
+/// The orange-to-purple ring around a person's picture, with a gap the colour of the page.
+class BuRing extends StatelessWidget {
+  const BuRing({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final bu = context.bu;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [bu.orange, const Color(0xFF8D2AFF)])),
+      // Drawn over the picture, so the gap to the ring stays.
+      child: Container(foregroundDecoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: bu.bg, width: 3)), child: child),
+    );
+  }
+}
