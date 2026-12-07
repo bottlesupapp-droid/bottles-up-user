@@ -1,9 +1,9 @@
+import 'package:bottles_up_user/features/profile/widgets/profile_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../features/auth/providers/auth_provider.dart';
 import '../../../shared/widgets/loading_indicator.dart';
 import '../../../site/providers/site_providers.dart';
@@ -135,19 +135,6 @@ class ProfileScreenInternal extends ConsumerWidget {
     router.go('/login');
   }
 
-  String _getProfileImageUrl(User user) {
-    // Try to get profile picture from user metadata or profiles table
-    String? avatarUrl = user.userMetadata?['avatar_url'] as String?;
-
-    // If no avatar URL, generate a placeholder with user's initials or email
-    if (avatarUrl == null || avatarUrl.isEmpty) {
-      final String name = user.userMetadata?['name'] as String? ?? user.email ?? 'User';
-      return 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(name)}&background=random&color=fff&size=200';
-    }
-
-    return avatarUrl;
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authStateProvider);
@@ -189,12 +176,9 @@ class ProfileScreenInternal extends ConsumerWidget {
                       Container(
                         width: 100,
                         height: 100,
-                        decoration: BoxDecoration(
+                        // Drawn over the picture, as the ring was before.
+                        foregroundDecoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          image: DecorationImage(
-                            image: NetworkImage(_getProfileImageUrl(state.user)),
-                            fit: BoxFit.cover,
-                          ),
                           border: Border.all(
                             color: Theme.of(context)
                                 .colorScheme
@@ -202,6 +186,10 @@ class ProfileScreenInternal extends ConsumerWidget {
                                 .withValues(alpha: 0.2),
                             width: 4,
                           ),
+                        ),
+                        child: ProfileAvatar(
+                          url: state.user.userMetadata?['avatar_url'] as String?,
+                          name: (state.user.userMetadata?['name'] as String?) ?? state.user.email,
                         ),
                       ),
                       if (state.user.emailConfirmedAt != null) // Show verified badge if email is confirmed

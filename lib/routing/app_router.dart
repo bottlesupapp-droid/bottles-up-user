@@ -9,6 +9,8 @@ import 'package:bottles_up_user/features/bookings_site/screens/add_bottles_scree
 import 'package:bottles_up_user/features/bookings_site/screens/table_booking_detail_screen.dart';
 import 'package:bottles_up_user/features/discover/screens/event_page_screen.dart';
 import 'package:bottles_up_user/features/main_navigation/screens/main_navigation_screen.dart';
+import 'package:bottles_up_user/features/onboarding/screens/setup_steps_screen.dart';
+import 'package:bottles_up_user/features/onboarding/setup_steps.dart';
 import 'package:bottles_up_user/features/profile/screens/complete_profile_screen.dart';
 import 'package:bottles_up_user/features/profile/screens/data_collected_screen.dart';
 import 'package:bottles_up_user/features/profile/screens/edit_profile_screen.dart';
@@ -130,8 +132,10 @@ final appRouter = GoRouter(
     }
 
     // Anyone signed in whose profile lacks an e-mail, a phone number or a date of birth completes it before reaching any screen. The sign-in pages and the password reset are left alone.
+    // After that, an account that has just been made is shown the setup steps, once.
     if (!isPublic) {
-      return profileGateRedirect(loggedIn: isLoggedIn, uri: state.uri, state: profileGate.state);
+      return profileGateRedirect(loggedIn: isLoggedIn, uri: state.uri, state: profileGate.state) ??
+          setupStepsRedirect(uri: state.uri, due: setupSteps.due(Supabase.instance.client.auth.currentUser));
     }
 
     return null;
@@ -191,6 +195,10 @@ final List<RouteBase> appRoutes = [
     path: '/reset-password',
     // The session this screen needs was opened before getting here: by the code screen, or by a link that reached the app.
     builder: (context, state) => const ResetPasswordScreen(),
+  ),
+  GoRoute(
+    path: setupStepsPath,
+    builder: (context, state) => const SetupStepsScreen(),
   ),
   GoRoute(
     path: '/home',
