@@ -10,8 +10,7 @@ import '../../social/screens/inbox_screen.dart';
 import '../../profile/screens/profile_screen.dart';
 import '../../classic/screens/explore_tab.dart';
 import '../../classic/screens/home_tab.dart';
-import '../../classic/screens/inbox_tab.dart';
-import '../../classic/widgets/create_sheet.dart';
+import '../../bookings_site/screens/bookings_tab.dart';
 import '../providers/nav_index_provider.dart';
 import 'package:bottles_up_user/core/ui/glass_kit.dart';
 
@@ -30,7 +29,7 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
   int _currentIndex = 0;
   bool _isBottomNavVisible = true;
 
-  /// Which layout is showing: the classic Home / Explore / Create / Inbox / Profile tabs, or (when BottlesUp has switched `social` on) Home / Explore / Create / Inbox / Profile.
+  /// Which layout is showing: the classic Home / Explore / My Night / Profile tabs, or (when BottlesUp has switched `social` on) Home / Explore / Create / Inbox / Profile.
   bool _social = false;
 
   /// The page in front in the social layout. (The original layout keeps its own place in [_currentIndex].)
@@ -43,9 +42,9 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
   late Animation<Offset> _slideAnimation;
   
   final List<ScrollController> _scrollControllers = [
-    ScrollController(), // Events
-    ScrollController(), // Tables
-    ScrollController(), // My tickets
+    ScrollController(), // Home
+    ScrollController(), // Explore
+    ScrollController(), // My Night
     ScrollController(), // Profile
   ];
 
@@ -128,8 +127,8 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
         return ClassicHomeTab(scrollController: _scrollControllers[MainTab.home]);
       case MainTab.explore:
         return ClassicExploreTab(scrollController: _scrollControllers[MainTab.explore]);
-      case MainTab.inbox:
-        return const ClassicInboxTab();
+      case MainTab.bookings:
+        return BookingsTab(scrollController: _scrollControllers[MainTab.bookings]);
       default:
         return ProfileScreenWrapper(scrollController: _scrollControllers[MainTab.profile]);
     }
@@ -154,16 +153,13 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
       }
     });
 
-    // The design's five places: Home, Explore, Create (a button, not a page), Inbox and Profile.
+    // Only what is built: the design's Create button and Inbox come back with the social side.
     const items = [
       GlassNavItem(icon: Ionicons.home_outline, activeIcon: Ionicons.home, label: 'Home'),
       GlassNavItem(icon: Ionicons.search_outline, activeIcon: Ionicons.search, label: 'Explore'),
-      GlassNavItem(icon: Ionicons.add, activeIcon: Ionicons.add, label: 'Create', isAction: true),
-      GlassNavItem(icon: Ionicons.chatbubble_outline, activeIcon: Ionicons.chatbubble, label: 'Inbox'),
+      GlassNavItem(icon: Ionicons.ticket_outline, activeIcon: Ionicons.ticket, label: 'My Night'),
       GlassNavItem(icon: Ionicons.person_outline, activeIcon: Ionicons.person, label: 'Profile'),
     ];
-    // Pages are 0 Home, 1 Explore, 2 Inbox, 3 Profile; the bar has Create between Explore and Inbox.
-    int navIndexOfPage(int page) => page < 2 ? page : page + 1;
     return Scaffold(
       extendBody: true,
       body: Stack(
@@ -173,7 +169,7 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
             children: [
               _buildScreen(MainTab.home),
               _buildScreen(MainTab.explore),
-              _buildScreen(MainTab.inbox),
+              _buildScreen(MainTab.bookings),
               _buildScreen(MainTab.profile),
             ],
           ),
@@ -185,14 +181,8 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
             child: SlideTransition(
               position: _slideAnimation,
               child: GlassBottomNavBar(
-                currentIndex: navIndexOfPage(_currentIndex),
-                onTap: (i) {
-                  if (i == 2) {
-                    showCreateSheet(context);
-                  } else {
-                    _onTabTapped(i < 2 ? i : i - 1);
-                  }
-                },
+                currentIndex: _currentIndex,
+                onTap: _onTabTapped,
                 items: items,
               ),
             ),

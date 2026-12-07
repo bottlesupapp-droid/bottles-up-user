@@ -54,20 +54,20 @@ void main() {
   }
 
   group('with social switched off', () {
-    // The design's five places, with the real parts (events, venues, bookings) kept: see test/design/classic_shell_design_test.dart for what is on each.
-    testWidgets('the design\'s five tabs: Home, Explore, Create, Inbox and Profile (the old Events, Tables and Bookings tabs are gone)', (tester) async {
+    // Only the built places: see test/design/classic_shell_design_test.dart for what is on each.
+    testWidgets('four tabs: Home, Explore, My Night and Profile (no Create or Inbox until they are built)', (tester) async {
       await open(tester);
-      for (final label in ['Home', 'Explore', 'Create', 'Inbox', 'Profile']) {
-        expect(find.byKey(Key('nav-${label.toLowerCase()}')), findsOneWidget, reason: label);
+      for (final label in ['home', 'explore', 'my night', 'profile']) {
+        expect(find.byKey(Key('nav-$label')), findsOneWidget, reason: label);
       }
-      for (final old in ['events', 'tables', 'bookings']) {
-        expect(find.byKey(Key('nav-$old')), findsNothing, reason: old);
+      for (final gone in ['create', 'inbox', 'events', 'tables', 'bookings']) {
+        expect(find.byKey(Key('nav-$gone')), findsNothing, reason: gone);
       }
       expect(find.byKey(const Key('home-list')), findsOneWidget);
       expect(find.byKey(const Key('social-pages')), findsNothing);
     });
 
-    testWidgets('bookings are under Profile, and the place is called My Night, not Bookings', (tester) async {
+    testWidgets('Profile also lists the bookings, and the place is called My Night, not Bookings', (tester) async {
       await open(tester);
       await tester.tap(find.byKey(const Key('nav-profile')));
       await settleCalls(tester);
@@ -78,7 +78,7 @@ void main() {
       expect(find.text('Bookings'), findsNothing);
     });
 
-    testWidgets('a failed read of the switches is the same five tabs', (tester) async {
+    testWidgets('a failed read of the switches is the same four tabs', (tester) async {
       site.rpcs['site_features'] = (_) => (status: 500, body: {'message': 'boom'});
       await open(tester);
       expect(find.byKey(const Key('nav-home')), findsOneWidget);
