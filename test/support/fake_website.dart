@@ -67,6 +67,11 @@ class FakeWebsite {
   final List<FunctionRequest> functionRequests = [];
   final List<StorageRequest> storageRequests = [];
 
+  /// What the app asked to change on the signed-in account (`auth.updateUser`), and whether the website refuses it.
+  final List<Map<String, dynamic>> accountUpdates = [];
+  bool failAccountUpdates = false;
+  Map<String, dynamic>? _signedInUser;
+
   /// Paths storage will not sign (the website refuses them), and whether uploads fail.
   final Set<String> unsignable = {};
   bool failUploads = false;
@@ -96,7 +101,7 @@ class FakeWebsite {
   }
 
   /// Signs [id] in on the pretend website's client, so code that asks who is signed in (`auth.currentUser`) finds someone. [email] null is a phone sign-up.
-  Future<void> signIn({String id = 'u1', String? email = 'dana@example.com', Map<String, dynamic> metadata = const {}}) async {
+  Future<void> signIn({String id = 'u1', String? email = 'dana@example.com', Map<String, dynamic> metadata = const {}, String createdAt = '2026-01-01T00:00:00Z'}) async {
     String part(Object o) => base64Url.encode(utf8.encode(jsonEncode(o))).replaceAll('=', '');
     final exp = DateTime.now().add(const Duration(days: 3650)).millisecondsSinceEpoch ~/ 1000;
     final jwt = '${part({'alg': 'HS256', 'typ': 'JWT'})}.${part({'sub': id, 'exp': exp, 'role': 'authenticated'})}.signature';
@@ -106,7 +111,7 @@ class FakeWebsite {
       'expires_in': 3600,
       'expires_at': exp,
       'refresh_token': 'refresh',
-      'user': {'id': id, 'aud': 'authenticated', 'email': email, 'app_metadata': <String, dynamic>{}, 'user_metadata': metadata, 'created_at': '2026-01-01T00:00:00Z'},
+      'user': _signedInUser = {'id': id, 'aud': 'authenticated', 'email': email, 'app_metadata': <String, dynamic>{}, 'user_metadata': metadata, 'created_at': createdAt},
     }));
   }
 
@@ -163,12 +168,27 @@ class FakeWebsite {
         storageRequests.add(StorageRequest('DELETE', 'remove', null, null, 0, paths));
         return _json(request, 200, <Object>[]);
       }
+      if (request.method == 'POST' && segments[3] == 'media') {
+        // A profile picture; the bucket is kept in the path so a test can tell the two buckets apart.
+        final path = segments.sublist(3).join('/');
+        storageRequests.add(StorageRequest('POST', 'upload', path, request.headers['content-type'], request.bodyBytes.length, const [], latin1.decode(request.bodyBytes.take(400).toList(), allowInvalid: true)));
+        if (failUploads) return _json(request, 500, {'message': 'storage is down'});
+        return _json(request, 200, {'Key': path});
+      }
       if (request.method == 'POST' && segments[3] == 'social-media') {
         final path = segments.sublist(4).join('/');
         storageRequests.add(StorageRequest('POST', 'upload', path, request.headers['content-type'], request.bodyBytes.length, const [], latin1.decode(request.bodyBytes.take(400).toList(), allowInvalid: true)));
         if (failUploads) return _json(request, 500, {'message': 'storage is down'});
         return _json(request, 200, {'Key': 'social-media/$path'});
       }
+    }
+    if (segments.length == 3 && segments[0] == 'auth' && segments[2] == 'user' && request.method == 'PUT') {
+      final body = Map<String, dynamic>.from(jsonDecode(request.body) as Map);
+      accountUpdates.add(body);
+      if (failAccountUpdates || failAllWith != null) return _json(request, failAllWith ?? 500, {'message': 'failed'});
+      final user = _signedInUser!;
+      user['user_metadata'] = {...user['user_metadata'] as Map, ...?body['data'] as Map?};
+      return _json(request, 200, user);
     }
     if (segments.length >= 3 && segments[0] == 'rest' && segments[1] == 'v1') {
       final table = segments[2];
