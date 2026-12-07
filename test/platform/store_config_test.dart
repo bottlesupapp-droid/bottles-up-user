@@ -116,6 +116,13 @@ void main() {
       }
     });
 
+    test('adding an event to the calendar has its wording on iPhone, and on Android only looks for a calendar to open (no calendar permission)', () {
+      expect(RegExp(r'<key>NSCalendarsUsageDescription</key>\s*<string>[^<]*Add to calendar[^<]*</string>').hasMatch(plist), isTrue);
+      final queries = RegExp(r'<queries>[\s\S]*?</queries>').firstMatch(manifest)!.group(0)!;
+      expect(RegExp(r'<action android:name="android\.intent\.action\.INSERT" />\s*<data android:mimeType="vnd\.android\.cursor\.item/event" />').hasMatch(queries), isTrue);
+      expect(manifest, isNot(contains('_CALENDAR')));
+    });
+
     test('the plugins that would need those declarations are not in the app', () {
       for (final p in ['geolocator', 'geocoding', 'firebase_core', 'firebase_messaging', 'flutter_stripe', 'mobile_scanner', 'permission_handler', 'contacts_service', 'sentry_flutter']) {
         expect(pubspec, isNot(contains('\n  $p:')), reason: '$p needs a declaration (privacy manifest, usage text) before it comes back');
