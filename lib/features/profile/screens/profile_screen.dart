@@ -11,11 +11,9 @@ import '../../../site/providers/site_providers.dart';
 import '../../social/widgets/social_entry_card.dart';
 import '../../../site/site_error.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/ui/bu_coming_soon.dart';
 import '../../../core/ui/bu_kit.dart';
 import '../../../site/rules/night_rules.dart';
 import '../../classic/screens/home_tab.dart' show ClassicNightCard;
-import '../../classic/widgets/profile_posts.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -159,14 +157,12 @@ class ProfileScreenInternal extends ConsumerWidget {
           final tickets = (ref.watch(myTicketOrdersProvider).valueOrNull ?? const []).where((o) => o.isPaid).length;
           final tables = (ref.watch(myTableBookingsProvider).valueOrNull ?? const []).where((b) => b.isPaid).length;
           final next = nextUp(bookings: ref.watch(myTableBookingsProvider).valueOrNull ?? const [], orders: ref.watch(myTicketOrdersProvider).valueOrNull ?? const [], now: DateTime.now());
-          Widget stat(String key, String value, String label, {bool soon = false}) => Expanded(
+          Widget stat(String key, String value, String label) => Expanded(
                 child: Column(
                   children: [
                     Text(value, key: Key(key), style: theme.textTheme.titleLarge?.copyWith(fontSize: 18)),
                     const SizedBox(height: 4),
                     Text(label, style: theme.textTheme.bodySmall?.copyWith(color: bu.muted)),
-                    if (soon) const SizedBox(height: 6),
-                    if (soon) const BuComingSoonPill(),
                   ],
                 ),
               );
@@ -183,12 +179,6 @@ class ProfileScreenInternal extends ConsumerWidget {
                     const Spacer(),
                     IconButton(key: const Key('profile-menu'), tooltip: 'Settings', onPressed: () => context.push('/profile/settings'), icon: Icon(Ionicons.menu_outline, color: bu.ink)),
                     IconButton(key: const Key('profile-edit'), tooltip: 'Edit profile', onPressed: () => context.push('/profile/edit'), icon: Icon(Iconsax.edit_2, color: bu.ink)),
-                    IconButton(
-                      key: const Key('profile-share'),
-                      tooltip: 'Share your profile, coming soon',
-                      onPressed: () => showComingSoon(context, title: 'Share your profile', text: 'Send your profile to a friend, with a link that opens it in the app.'),
-                      icon: Icon(Iconsax.send_2, color: bu.ink),
-                    ),
                   ],
                 ),
               ),
@@ -233,17 +223,12 @@ class ProfileScreenInternal extends ConsumerWidget {
                   children: [
                     stat('stat-tickets', '$tickets', tickets == 1 ? 'Ticket' : 'Tickets'),
                     stat('stat-tables', '$tables', tables == 1 ? 'Table' : 'Tables'),
-                    stat('stat-followers', '–', 'Followers', soon: true),
                   ],
                 ),
               ),
               if (next != null) ClassicNightCard(next: next),
               const SocialEntryCard(),
               const SizedBox(height: BuSpace.l),
-              const ClassicProfileHighlights(),
-              const SizedBox(height: BuSpace.l),
-              const ClassicProfilePosts(),
-              const SizedBox(height: BuSpace.xl),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: BuSpace.page),
                 child: Column(

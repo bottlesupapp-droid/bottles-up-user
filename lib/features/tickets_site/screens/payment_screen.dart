@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../site/models/checkout.dart';
 import '../../../site/money.dart';
+import '../../../site/models/features.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../../site/site_error.dart';
 import '../../../site/rules/table_rules.dart';
@@ -166,11 +167,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
       }
     }
     if (!c.mounted) return;
+    final social = ref.read(featureOnProvider(Feature.social));
     c.go('/home');
     if (bookingId != null) {
       c.push('/bookings/$bookingId');
-    } else {
-      // Neither layout has a bookings tab (it is under Profile, "My Night"): the tickets are a page of their own.
+    } else if (social) {
+      // The social layout has no My Night tab, so it opens as a page. The classic layout has the tab, chosen above.
       c.push('/me/bookings');
     }
   }

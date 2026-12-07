@@ -272,7 +272,7 @@ void main() {
       expect(viewedTickets, 1);
     });
 
-    testWidgets('by default, View in My Night lands on Profile, where My Night is, opens it on the side that was just paid for, and keeps the tab for when the page is closed', (tester) async {
+    testWidgets('by default, View in My Night chooses the My Night tab, on the side that was just paid for, without opening a second copy of it over the top', (tester) async {
       site.functions['site-booking-status'] = (b) => (status: 200, body: paidBookingAnswer());
       late ProviderContainer container;
       Future<void> run(PaymentWaitArgs args) async {
@@ -297,8 +297,9 @@ void main() {
       container = ProviderContainer(overrides: [siteClientProvider.overrideWithValue(site.client)]);
       addTearDown(container.dispose);
       await run(tableArgs());
-      expect(find.byKey(const Key('my-bookings-page')), findsOneWidget, reason: 'Bookings is no tab: My bookings is a page of its own');
-      expect(container.read(mainNavIndexProvider), MainTab.profile);
+      expect(find.byKey(const Key('home')), findsOneWidget);
+      expect(find.byKey(const Key('my-bookings-page')), findsNothing, reason: 'My Night is a tab: no page on top of it');
+      expect(container.read(mainNavIndexProvider), MainTab.bookings);
       expect(container.read(bookingsSegmentProvider), BookingsSegment.tables);
     });
 
