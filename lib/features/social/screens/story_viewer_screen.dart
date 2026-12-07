@@ -1,3 +1,5 @@
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
+import 'package:bottles_up_user/core/ui/bu_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -30,12 +32,12 @@ class StoryViewerScreen extends ConsumerWidget {
       builder: (context, actor) {
         final profile = ref.watch(socialProfileProvider(ProfileKey(actor: actor.id, handle: handle)));
         return profile.when(
-          loading: () => const Scaffold(backgroundColor: Colors.black, body: Center(child: CircularProgressIndicator())),
+          loading: () => const BuAlwaysDark(child: Scaffold(backgroundColor: Colors.black, body: Center(child: CircularProgressIndicator()))),
           error: (e, _) => Scaffold(appBar: AppBar(), body: LoadFailed(message: e is SiteException ? e.message : loadFailedMessage('that story'), onRetry: () => ref.invalidate(socialProfileProvider))),
           data: (p) {
             final stories = ref.watch(storiesOfProvider(PeopleKey(actor: actor.id, profile: p.id, followers: true)));
             return stories.when(
-              loading: () => const Scaffold(backgroundColor: Colors.black, body: Center(child: CircularProgressIndicator())),
+              loading: () => const BuAlwaysDark(child: Scaffold(backgroundColor: Colors.black, body: Center(child: CircularProgressIndicator()))),
               error: (e, _) => Scaffold(appBar: AppBar(), body: LoadFailed(message: e is SiteException ? e.message : loadFailedMessage('that story'), onRetry: () => ref.invalidate(storiesOfProvider))),
               data: (list) => list.isEmpty
                   ? Scaffold(appBar: AppBar(), body: const EmptyState(icon: Icons.history_toggle_off, title: 'No story right now', text: 'Stories last 24 hours.'))
@@ -172,7 +174,9 @@ class _ViewerState extends ConsumerState<_Viewer> with SingleTickerProviderState
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => BuAlwaysDark(child: Builder(builder: _page));
+
+  Widget _page(BuildContext context) {
     final s = _story;
     return Scaffold(
       backgroundColor: Colors.black,
@@ -207,7 +211,7 @@ class _ViewerState extends ConsumerState<_Viewer> with SingleTickerProviderState
                   const SizedBox(width: 8),
                   Expanded(child: Text('${widget.owner.displayName}  ${timeAgo(s.createdAt, DateTime.now())}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
                   if (s.isMembersOnly)
-                    Container(key: const Key('story-members-badge'), margin: const EdgeInsets.only(right: 8), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: membersOnlyColor, borderRadius: BorderRadius.circular(10)), child: const Text('Members Only', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))),
+                    Container(key: const Key('story-members-badge'), margin: const EdgeInsets.only(right: 8), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: BuTokens.dark.orange, borderRadius: BorderRadius.circular(10)), child: Text('Members Only', style: TextStyle(color: BuTokens.dark.onOrange, fontSize: 12, fontWeight: FontWeight.w700))),
                   if (!s.isMine) IconButton(key: const Key('report-story'), tooltip: 'Report', icon: const Icon(Icons.flag_outlined, color: Colors.white), onPressed: () => _report(s)),
                   if (s.isMine) IconButton(key: const Key('delete-story'), tooltip: 'Delete story', icon: const Icon(Icons.delete_outline, color: Colors.white), onPressed: _delete),
                   IconButton(key: const Key('close-story'), tooltip: 'Close', icon: const Icon(Icons.close, color: Colors.white), onPressed: _close),

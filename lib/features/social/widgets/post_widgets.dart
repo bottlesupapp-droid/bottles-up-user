@@ -1,3 +1,4 @@
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,7 +17,6 @@ import 'report_sheet.dart';
 import 'share_sheet.dart';
 
 /// The colour of the ring round a Members Only story, and of the Members Only badge. BottlesUp orange, as the plan draws it.
-const Color membersOnlyColor = Color(0xFFFF6B00);
 
 /// Plays a video from an address. Replaced in tests, which have no video player.
 typedef VideoBuilder = Widget Function(String url, {required bool autoplay, required bool loop, required bool showControls});
@@ -154,8 +154,8 @@ class _MembersBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(color: membersOnlyColor, borderRadius: BorderRadius.circular(12)),
-        child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.star, size: 14, color: Colors.white), SizedBox(width: 4), Text('Members Only', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))]),
+        decoration: BoxDecoration(color: context.bu.orange, borderRadius: BorderRadius.circular(12)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.star, size: 14, color: context.bu.onOrange), const SizedBox(width: 4), Text('Members Only', style: TextStyle(color: context.bu.onOrange, fontSize: 12, fontWeight: FontWeight.w700))]),
       );
 }
 
@@ -315,7 +315,7 @@ class _PostCardViewState extends ConsumerState<PostCardView> {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
           child: Row(children: [
-            IconButton(key: Key('like-${p.id}'), tooltip: _liked ? 'Unlike' : 'Like', onPressed: _toggleLike, icon: Icon(_liked ? Icons.favorite : Icons.favorite_border, color: _liked ? Colors.red : null)),
+            IconButton(key: Key('like-${p.id}'), tooltip: _liked ? 'Unlike' : 'Like', onPressed: _toggleLike, icon: Icon(_liked ? Icons.favorite : Icons.favorite_border, color: _liked ? context.bu.red : null)),
             if (p.commentsEnabled) IconButton(key: Key('comment-${p.id}'), tooltip: 'Comments', onPressed: widget.onOpen, icon: const Icon(Icons.mode_comment_outlined)),
             if (ref.watch(featureOnProvider(Feature.inbox)) && p.audience == PostAudience.public && p.kind != PostKind.story)
               IconButton(
@@ -466,7 +466,7 @@ class PostGridTile extends ConsumerWidget {
         first.isVideo ? ColoredBox(color: theme.colorScheme.surfaceContainerHighest) : MediaItemView(media: first),
         if (first.isVideo) const Center(child: Icon(Icons.play_circle_outline, color: Colors.white, size: 36)),
         if (post.media.length > 1) const Positioned(top: 6, right: 6, child: Icon(Icons.collections, color: Colors.white, size: 18)),
-        if (post.isMembersOnly) const Positioned(top: 6, left: 6, child: Icon(Icons.star, color: membersOnlyColor, size: 18)),
+        if (post.isMembersOnly) Positioned(top: 6, left: 6, child: Icon(Icons.star, color: context.bu.orange, size: 18)),
       ]),
     );
   }

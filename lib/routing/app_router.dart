@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 import 'package:bottles_up_user/features/auth/screens/forgot_password_screen.dart';
 import 'package:bottles_up_user/features/auth/screens/login_screen.dart';
 import 'package:bottles_up_user/features/auth/screens/phone_login_screen.dart';
@@ -145,7 +146,7 @@ final appRouter = GoRouter(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.error_outline, size: 48, color: Colors.red),
+          Icon(Icons.error_outline, size: 48, color: context.bu.red),
           const SizedBox(height: 16),
           Text('Page not found: ${state.uri}'),
           const SizedBox(height: 16),

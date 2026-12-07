@@ -1,3 +1,5 @@
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
+import 'package:bottles_up_user/core/ui/bu_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -76,7 +78,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen> {
         if (_reels.isEmpty) {
           return Scaffold(appBar: AppBar(title: const Text('Reels')), body: const EmptyState(icon: Icons.play_circle_outline, title: 'No reels yet', text: 'Short videos from people and venues will show here.'));
         }
-        return Scaffold(
+        return BuAlwaysDark(
+            child: Scaffold(
           backgroundColor: Colors.black,
           extendBodyBehindAppBar: true,
           appBar: AppBar(backgroundColor: Colors.transparent, foregroundColor: Colors.white, elevation: 0, title: const Text('Reels')),
@@ -91,7 +94,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen> {
             },
             itemBuilder: (context, i) => _ReelPage(key: ValueKey('reel-${_reels[i].id}'), actor: actor, reel: _reels[i], active: i == _page),
           ),
-        );
+        ));
       },
     );
   }
@@ -160,7 +163,7 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
         right: 8,
         bottom: 96,
         child: Column(children: [
-          IconButton(key: Key('reel-like-${r.id}'), onPressed: _like, icon: Icon(_liked ? Icons.favorite : Icons.favorite_border, color: _liked ? Colors.red : Colors.white, size: 32)),
+          IconButton(key: Key('reel-like-${r.id}'), onPressed: _like, icon: Icon(_liked ? Icons.favorite : Icons.favorite_border, color: _liked ? BuTokens.dark.red : Colors.white, size: 32)),
           Text('$_likes', key: Key('reel-likes-${r.id}'), style: const TextStyle(color: Colors.white)),
           if (r.commentsEnabled) IconButton(key: Key('reel-comments-${r.id}'), onPressed: () => context.push('/post/${r.id}'), icon: const Icon(Icons.mode_comment_outlined, color: Colors.white, size: 30)),
           if (r.commentsEnabled) Text('${r.comments}', style: const TextStyle(color: Colors.white)),

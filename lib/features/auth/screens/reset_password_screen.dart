@@ -90,7 +90,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               right: -100,
               child: _BlurredCircle(
                 size: size.width * 0.7,
-                color: colorScheme.primary,
+                color: context.bu.orange,
               ),
             ),
             Positioned(
@@ -98,7 +98,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               left: -80,
               child: _BlurredCircle(
                 size: size.width * 0.6,
-                color: colorScheme.primary,
+                color: context.bu.orange,
               ),
             ),
             

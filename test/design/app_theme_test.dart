@@ -24,7 +24,17 @@ void main() {
     expect(light.brightness, Brightness.light);
     expect(light.extension<BuTokens>(), BuTokens.light);
     expect(light.scaffoldBackgroundColor, BuTokens.light.bg);
-    expect(light.colorScheme.primary, BuTokens.light.orange);
+    // Screens use `primary` for words, so it is the deeper orange on light; the filled buttons keep the brand orange with near-black on it.
+    expect(light.colorScheme.primary, BuTokens.light.orangeText);
+    expect(light.colorScheme.onPrimary, Colors.white);
+    expect(light.colorScheme.error, BuTokens.light.red);
+    expect(light.filledButtonTheme.style!.backgroundColor!.resolve({}), BuTokens.light.orange);
+    expect(light.filledButtonTheme.style!.foregroundColor!.resolve({}), BuTokens.light.onOrange);
+    expect(AppTheme.darkTheme.colorScheme.primary, BuTokens.dark.orange);
+    expect(AppTheme.darkTheme.colorScheme.onPrimary, BuTokens.dark.onOrange);
+    // The clock and battery: dark on a light page, light on a dark one.
+    expect(AppTheme.statusBar(Brightness.light).statusBarIconBrightness, Brightness.dark);
+    expect(AppTheme.statusBar(Brightness.dark).statusBarIconBrightness, Brightness.light);
   });
 
   test('buttons: orange with near-black text, 13-point corners, outlined secondary', () {

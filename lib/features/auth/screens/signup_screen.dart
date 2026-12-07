@@ -157,7 +157,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
-    final colorScheme = Theme.of(context).colorScheme;
     final size = MediaQuery.of(context).size;
     
     // Navigate to home when authenticated
@@ -177,7 +176,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               right: -100,
               child: _BlurredCircle(
                 size: size.width * 0.7,
-                color: colorScheme.primary,
+                color: context.bu.orange,
               ),
             ),
             Positioned(
@@ -185,7 +184,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               left: -80,
               child: _BlurredCircle(
                 size: size.width * 0.6,
-                color: colorScheme.primary,
+                color: context.bu.orange,
               ),
             ),
             

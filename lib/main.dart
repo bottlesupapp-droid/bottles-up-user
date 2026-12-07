@@ -5,6 +5,7 @@ import 'package:bottles_up_user/features/auth/services/deep_link_listener.dart';
 import 'package:bottles_up_user/routing/app_router.dart';
 import 'package:bottles_up_user/theme/app_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -110,7 +111,10 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return MaterialApp.router(
       routerConfig: appRouter,
-      theme: AppTheme.darkTheme,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: ThemeMode.system,
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(value: AppTheme.statusBar(Theme.of(context).brightness), child: child!),
       debugShowCheckedModeBanner: false,
     );
   }

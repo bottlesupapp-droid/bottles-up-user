@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'package:bottles_up_user/core/ui/bu_kit.dart';
 
 import 'package:flutter/material.dart';
 
@@ -107,7 +108,9 @@ class FlyerViewerScreen extends StatelessWidget {
   final String what;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => BuAlwaysDark(child: _viewer(context));
+
+  Widget _viewer(BuildContext context) {
     return Scaffold(
       key: const Key('flyer-viewer'),
       backgroundColor: Colors.black,

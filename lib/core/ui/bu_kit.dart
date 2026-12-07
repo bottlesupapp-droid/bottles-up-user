@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:ionicons/ionicons.dart';
 
+import '../../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
 // The BottlesUp customer app's component kit: the small, reusable pieces the screens are built from, in the look of the app's web prototype
@@ -20,7 +22,7 @@ class BuEyebrow extends StatelessWidget {
     return Text(
       text.toUpperCase(),
       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        color: color ?? context.bu.orange,
+        color: color ?? context.bu.orangeText,
         fontSize: 12,
         fontWeight: FontWeight.w800,
         letterSpacing: 1.45,
@@ -163,7 +165,7 @@ class BuIconTile extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(color: background ?? bu.orangeWash, borderRadius: BorderRadius.circular(BuRadius.tile)),
-      child: Icon(icon, size: size * 0.5, color: color ?? bu.orange),
+      child: Icon(icon, size: size * 0.5, color: color ?? bu.orangeText),
     );
   }
 }
@@ -228,7 +230,7 @@ Color _toneColor(BuTokens bu, BuTone tone) => switch (tone) {
   BuTone.good => bu.green,
   BuTone.attention => bu.amber,
   BuTone.bad => bu.red,
-  BuTone.brand => bu.orange,
+  BuTone.brand => bu.orangeText,
 };
 
 /// A small word in a soft outline: "Confirmed", "Awaiting payment", "Refunded".
@@ -405,4 +407,18 @@ class BuWordmark extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A page that is dark whatever the phone is set to: a photo, a story, a reel or a flyer looked at on black. Everything inside takes the dark theme,
+/// so buttons and words do not turn black on black on a phone set to light.
+class BuAlwaysDark extends StatelessWidget {
+  const BuAlwaysDark({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: AppTheme.statusBar(Brightness.dark),
+        child: Theme(data: AppTheme.darkTheme, child: child),
+      );
 }

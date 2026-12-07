@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -84,7 +85,7 @@ class _UsernameFieldState extends ConsumerState<UsernameField> {
         prefixText: '@',
         counterText: '',
         helperText: _checking ? 'Checking...' : _message,
-        helperStyle: TextStyle(color: _good ? Colors.green.shade700 : (_message != null && !_checking ? theme.colorScheme.error : null)),
+        helperStyle: TextStyle(color: _good ? context.bu.green : (_message != null && !_checking ? theme.colorScheme.error : null)),
       ),
       onChanged: _changed,
     );

@@ -1,3 +1,4 @@
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,7 +23,7 @@ class StarRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        for (var i = 1; i <= 5; i++) Icon(i <= rating.round() ? Icons.star : Icons.star_border, size: size, color: const Color(0xFFFFB300)),
+        for (var i = 1; i <= 5; i++) Icon(i <= rating.round() ? Icons.star : Icons.star_border, size: size, color: context.bu.amber),
       ]);
 }
 
@@ -34,7 +35,7 @@ class RatingBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(key: const Key('rating-badge'), mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.star, size: 16, color: Color(0xFFFFB300)),
+        Icon(Icons.star, size: 16, color: context.bu.amber),
         const SizedBox(width: 2),
         Text('${rating.average.toStringAsFixed(1)} (${rating.count})', style: const TextStyle(fontWeight: FontWeight.w700)),
       ]);
@@ -248,7 +249,7 @@ class _WriteSheetState extends ConsumerState<_WriteSheet> {
           const SizedBox(height: 8),
           Row(children: [
             for (var i = 1; i <= 5; i++)
-              IconButton(key: Key('star-$i'), tooltip: '$i star${i == 1 ? '' : 's'}', onPressed: () => setState(() => _rating = i), icon: Icon(i <= _rating ? Icons.star : Icons.star_border, color: const Color(0xFFFFB300), size: 32)),
+              IconButton(key: Key('star-$i'), tooltip: '$i star${i == 1 ? '' : 's'}', onPressed: () => setState(() => _rating = i), icon: Icon(i <= _rating ? Icons.star : Icons.star_border, color: context.bu.amber, size: 32)),
           ]),
           TextField(key: const Key('review-field'), controller: _body, minLines: 2, maxLines: 6, maxLength: 1000, decoration: const InputDecoration(hintText: 'What was it like? (optional)')),
           if (_problem != null) Text(_problem!, key: const Key('review-problem'), style: TextStyle(color: Theme.of(context).colorScheme.error)),

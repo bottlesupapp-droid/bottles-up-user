@@ -210,7 +210,7 @@ class HomeEventPost extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: BuSpace.m),
-                  Text(priceLabelFor(event), key: Key('post-price-${event.id}'), style: theme.textTheme.titleSmall?.copyWith(color: bu.orange, fontWeight: FontWeight.w800)),
+                  Text(priceLabelFor(event), key: Key('post-price-${event.id}'), style: theme.textTheme.titleSmall?.copyWith(color: bu.orangeText, fontWeight: FontWeight.w800)),
                 ],
               ),
             ),
