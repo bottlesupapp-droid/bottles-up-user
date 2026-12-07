@@ -36,6 +36,8 @@ For Google Play's Data safety form the same facts apply: personal info (name, e-
 
 ## Not collected
 
+"Add to calendar" on an event opens the phone's own new-event screen with the event filled in; the person saves or closes it. The app reads nothing from the calendar and sends nothing about it. It is offered on Android and on iPhones with iOS 17 or later, where no permission is asked; `NSCalendarsUsageDescription` is in the iOS file because the calendar package also holds the older iPhone request.
+
 Location, contacts, microphone, camera, advertising id, device id, browsing or search history, analytics, crash reports, health or fitness data. No SDK in the app does any of this: the app has no analytics, advertising, crash-reporting, Firebase or Stripe SDK (guarded in `test/platform/store_config_test.dart`: adding one of those packages fails a test until its declaration is written).
 
 ## Things to know before answering the forms

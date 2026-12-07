@@ -19,6 +19,7 @@ import '../../../site/rules/ticket_rules.dart';
 import '../../../site/site_config.dart';
 import '../../../site/site_error.dart';
 import '../../../site/when.dart';
+import '../logic/calendar.dart';
 import '../widgets/event_description.dart';
 import '../widgets/event_skeletons.dart';
 
@@ -51,6 +52,17 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
   void _buy(SiteEvent e, TicketTier t) {
     final go = widget.onBuy ?? (c, ev, tier) => c.push('/events/${ev.id}/tickets/${tier.id}');
     go(context, e, t);
+  }
+
+  Future<void> _addToCalendar(AddToCalendar add, SiteEvent e) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var opened = false;
+    try {
+      opened = await add(calendarEntryFor(e));
+    } catch (error) {
+      logProblem('add to calendar', error);
+    }
+    if (!opened && mounted) messenger.showSnackBar(const SnackBar(content: Text('We could not open your calendar.')));
   }
 
   Future<void> _share(SiteEvent e) async {
@@ -92,6 +104,7 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
     final theme = Theme.of(context);
     final now = DateTime.now();
     final over = e.isOver(now);
+    final addToCalendar = over ? null : ref.watch(addToCalendarProvider);
     TicketTier? chosen;
     for (final t in e.tiers) {
       if (t.id == _tierId) chosen = t;
@@ -121,6 +134,16 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
                     Text(e.title, key: const Key('event-title'), style: theme.textTheme.displaySmall),
                     const SizedBox(height: 12),
                     _Fact(icon: Icons.calendar_today_outlined, text: formatWhen(e.start), keyName: 'event-when'),
+                    if (addToCalendar != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 18),
+                        child: TextButton.icon(
+                          key: const Key('event-add-calendar'),
+                          onPressed: () => _addToCalendar(addToCalendar, e),
+                          icon: const Icon(Icons.event_available_outlined, size: 18),
+                          label: const Text('Add to calendar'),
+                        ),
+                      ),
                     if (e.venueName.isNotEmpty) _Fact(icon: Icons.place_outlined, text: [e.venueName, if (e.address != null) e.address!].join(' · '), keyName: 'event-where'),
                     if (e.address != null)
                       Padding(
