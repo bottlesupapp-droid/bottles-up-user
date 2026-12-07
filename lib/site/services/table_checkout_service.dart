@@ -26,6 +26,7 @@ class TableCheckoutService {
     Map<String, int> bottles = const {},
     String? promoCode,
     required BottlePaymentChoice bottlePayment,
+    String? bottleSignText,
   }) async {
     try {
       final response = await _db.functions.invoke('create-table-booking-checkout', body: {
@@ -44,6 +45,7 @@ class TableCheckoutService {
         ],
         if (promoCode != null && promoCode.trim().isNotEmpty) 'promo_code': promoCode.trim(),
         'bottle_payment_choice': bottlePayment.db,
+        if (bottleSignText != null && bottleSignText.trim().isNotEmpty) 'bottle_sign_text': bottleSignText.trim(),
       });
       final data = response.data;
       final start = data is Map ? parseCheckoutStart(Map<String, dynamic>.from(data)) : null;
