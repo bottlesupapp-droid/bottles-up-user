@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../shared/widgets/flyer.dart';
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/venue.dart';
 import '../../../site/money.dart';
@@ -76,6 +77,20 @@ class _VenueScreenState extends ConsumerState<VenueScreen> {
   void _book(Venue venue, TableType table, TimeSlot slot) {
     final night = _night!;
     (widget.onBook ?? (c, v, t, n, s) => c.push('/venues/${v.id}/tables/${t.id}/book?date=${dayKey(n)}&slot=${s.id}'))(context, venue, table, night, slot);
+  }
+
+  /// The floor plan on a screen of its own. A table can be picked there only once there is a date and time, as on this page.
+  void _enlarge(Floor floor, Venue venue, {required Set<String> unavailable, required bool canPick, required TimeSlot? slot}) {
+    Navigator.of(context).push<void>(MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => FloorPlanViewer(
+        floor: floor,
+        tables: [for (final t in venue.tables) if (t.hasSpot && t.floorId == floor.id) t],
+        unavailable: unavailable,
+        canPick: canPick,
+        onPick: (t) => _book(venue, t, slot!),
+      ),
+    ));
   }
 
   @override
@@ -245,6 +260,15 @@ class _VenueScreenState extends ConsumerState<VenueScreen> {
                   canPick: canPick,
                   onPick: (t) => _book(venue, t, slot!),
                 ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    key: const Key('floor-enlarge'),
+                    onPressed: () => _enlarge(activeFloor!, venue, unavailable: unavailable, canPick: canPick, slot: slot),
+                    icon: const Icon(Icons.zoom_out_map, size: 18),
+                    label: const Text('Enlarge floor plan'),
+                  ),
+                ),
               ],
               const SizedBox(height: 8),
               for (final t in venue.tables)
@@ -295,6 +319,19 @@ class _TableTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (table.imageUrl != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Semantics(
+                  button: true,
+                  label: 'Photo of ${table.name}. Double tap to view it full screen.',
+                  child: InkWell(
+                    key: Key('table-photo-${table.id}'),
+                    onTap: () => showFlyer(context, table.imageUrl!, what: 'Photo of ${table.name}'),
+                    child: NetworkPicture(url: table.imageUrl, width: double.infinity, height: 150),
+                  ),
+                ),
+              ),
             Row(
               children: [
                 Expanded(child: Text(table.name, key: Key('table-name-${table.id}'), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
@@ -306,6 +343,8 @@ class _TableTile extends StatelessWidget {
             if (table.description != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(table.description!, style: theme.textTheme.bodySmall)),
             if (table.includedAdmissions != null && table.includedAdmissions! > 0) Padding(padding: const EdgeInsets.only(top: 2), child: Text('Includes ${table.includedAdmissions} entry ${table.includedAdmissions == 1 ? 'pass' : 'passes'}', key: Key('table-passes-${table.id}'), style: theme.textTheme.bodySmall)),
             if (extras.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(extras.join(' · '), style: theme.textTheme.bodySmall)),
+            if (table.amenities != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(table.amenities!, key: Key('table-amenities-${table.id}'), style: theme.textTheme.bodySmall)),
+            if (table.policyNote != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(table.policyNote!, key: Key('table-policy-${table.id}'), style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
             const SizedBox(height: 8),
             Row(
               children: [

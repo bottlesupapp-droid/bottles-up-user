@@ -237,6 +237,23 @@ Bottle? parseBottle(Map<String, dynamic> row, {String? venueId}) {
   );
 }
 
+/// The most the website keeps of the words a guest asks for on a bottle sign (`create-table-booking-checkout` cuts the rest off).
+const int bottleSignMaxLength = 24;
+
+/// Whether a guest can ask for words on a bottle sign here: the club turns signs on for every bottle (`site_venues.sign_mode` 'all') or for the ones it picks
+/// ('selected', `site_bottles.sign_eligible`). Off is the default.
+class SignOffer {
+  const SignOffer({this.allBottles = false, this.bottleIds = const {}});
+
+  static const SignOffer none = SignOffer();
+
+  final bool allBottles;
+  final Set<String> bottleIds;
+
+  /// True when a sign can come with at least one of these bottles.
+  bool coversAny(Iterable<String> chosen) => chosen.any((id) => allBottles || bottleIds.contains(id));
+}
+
 /// A venue that takes table bookings (`site_venues`), with its table types and booking times when they were read with it.
 class Venue {
   const Venue({

@@ -296,6 +296,8 @@ final venueFloorsProvider = FutureProvider.autoDispose.family<List<Floor>, Strin
 
 final venueBottlesProvider = FutureProvider.autoDispose.family<List<Bottle>, String>((ref, venueId) => ref.watch(venuesServiceProvider).bottles(venueId));
 
+final venueSignOfferProvider = FutureProvider.autoDispose.family<SignOffer, String>((ref, venueId) => ref.watch(venuesServiceProvider).signOffer(venueId));
+
 final venueRefundPolicyProvider = FutureProvider.autoDispose.family<RefundPolicy?, String>((ref, venueId) => ref.watch(venuesServiceProvider).refundPolicy(venueId));
 
 final siteFeeProvider = FutureProvider.autoDispose<int?>((ref) => ref.watch(venuesServiceProvider).feeBasisPoints());

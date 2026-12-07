@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -16,6 +17,21 @@ import '../../tickets_site/screens/ticket_purchase_screen.dart' show PaymentWait
 import '../widgets/bottle_widgets.dart';
 
 enum _Step { table, bottles, review }
+
+/// The website keeps the first 24 units of the words (an emoji counts as two), so the box takes no more than that and never cuts a character in half.
+class _SignLength extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    if (newValue.text.length <= bottleSignMaxLength) return newValue;
+    if (oldValue.text.length == bottleSignMaxLength) return oldValue;
+    var kept = '';
+    for (final c in newValue.text.characters) {
+      if (kept.length + c.length > bottleSignMaxLength) break;
+      kept += c;
+    }
+    return TextEditingValue(text: kept, selection: TextSelection.collapsed(offset: kept.length));
+  }
+}
 
 /// Booking one table: your table (guests, hours, who it is for), bottles (optional), then review and pay. The date and time were chosen on the venue page and arrive in the address.
 /// Nothing is decided here: the website works out the price, the tax, the promo code and whether the table is still free when the booking is made, holds the table for ten minutes
@@ -42,6 +58,7 @@ class _TableBookingScreenState extends ConsumerState<TableBookingScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _promo = TextEditingController();
+  final _sign = TextEditingController();
   _Step _step = _Step.table;
   int _guests = 2;
   int _hours = 1;
@@ -59,6 +76,7 @@ class _TableBookingScreenState extends ConsumerState<TableBookingScreen> {
     _name.dispose();
     _phone.dispose();
     _promo.dispose();
+    _sign.dispose();
     super.dispose();
   }
 
@@ -108,6 +126,13 @@ class _TableBookingScreenState extends ConsumerState<TableBookingScreen> {
       feeBps: feeBps,
       discountCents: _promoCheck?.valid == true ? _promoCheck!.discountCents : 0,
     );
+  }
+
+  /// The words to ask for on a bottle sign: only when the club offers a sign with something in the order.
+  String? _signFor(SignOffer offer, List<Bottle> bottles) {
+    final text = _sign.text.trim();
+    final chosen = [for (final b in bottles) if ((_cart[b.id] ?? 0) > 0) b.id];
+    return text.isEmpty || !offer.coversAny(chosen) ? null : text;
   }
 
   String? _checkDetails(Venue v, TableType t, DateTime? night, TimeSlot? slot, Account account) => validateTableBooking(
@@ -172,6 +197,7 @@ class _TableBookingScreenState extends ConsumerState<TableBookingScreen> {
             bottles: {for (final b in bottles) if ((_cart[b.id] ?? 0) > 0) b.id: _cart[b.id]!},
             promoCode: _promoCheck?.valid == true ? _appliedCode : null,
             bottlePayment: subtotal == 0 ? BottlePaymentChoice.payAhead : effectiveChoice(v.bottlePaymentMode, _choice),
+            bottleSignText: _signFor(ref.read(venueSignOfferProvider(v.id)).valueOrNull ?? SignOffer.none, bottles),
           );
       final opened = await ref.read(urlOpenerProvider)(start.url, inApp: true);
       if (!mounted) return;
@@ -335,6 +361,7 @@ class _TableBookingScreenState extends ConsumerState<TableBookingScreen> {
   Widget _bottlesStep(Venue v, TableType t, DateTime night, TimeSlot slot, Account acc) {
     final theme = Theme.of(context);
     final bottles = ref.watch(venueBottlesProvider(v.id));
+    final signOffer = ref.watch(venueSignOfferProvider(v.id)).valueOrNull ?? SignOffer.none;
     return ListView(
       key: const Key('booking-bottles-step'),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
@@ -356,6 +383,23 @@ class _TableBookingScreenState extends ConsumerState<TableBookingScreen> {
                   Row(children: [Expanded(child: Text('Bottles', style: theme.textTheme.titleSmall)), Text(formatMoney(subtotal, currency: t.currency), key: const Key('bottle-subtotal'), style: theme.textTheme.titleMedium)]),
                   const SizedBox(height: 12),
                   BottlePaymentChoiceTiles(mode: v.bottlePaymentMode, choice: _choice, onChanged: (c) => setState(() => _choice = c)),
+                ],
+                if (signOffer.coversAny([for (final b in list) if ((_cart[b.id] ?? 0) > 0) b.id])) ...[
+                  const SizedBox(height: 16),
+                  TextField(
+                    key: const Key('bottle-sign'),
+                    controller: _sign,
+                    textCapitalization: TextCapitalization.sentences,
+                    inputFormatters: [_SignLength()],
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: 'Bottle sign (optional)',
+                      helperText: 'Words for your bottle sign. The club\'s staff see them with your booking.',
+                      helperMaxLines: 3,
+                      counterText: '${_sign.text.length}/$bottleSignMaxLength',
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
                 ],
               ],
             );
@@ -379,6 +423,7 @@ class _TableBookingScreenState extends ConsumerState<TableBookingScreen> {
     final bottles = bottlesAsync.valueOrNull ?? const <Bottle>[];
     final fee = ref.watch(siteFeeProvider);
     final policy = ref.watch(venueRefundPolicyProvider(v.id)).valueOrNull;
+    final sign = _signFor(ref.watch(venueSignOfferProvider(v.id)).valueOrNull ?? SignOffer.none, bottles);
     final quote = _quote(v, t, bottles, fee.valueOrNull);
     final atClub = quote.bottleSubtotalCents > 0 && effectiveChoice(v.bottlePaymentMode, _choice) == BottlePaymentChoice.payAtClub;
     String money(int c) => formatMoney(c, currency: t.currency);
@@ -448,6 +493,7 @@ class _TableBookingScreenState extends ConsumerState<TableBookingScreen> {
         line(t.isHourly ? 'Table ($_hours hr)' : 'Table deposit', money(quote.tableCents), 'line-table'),
         for (final b in bottles)
           if ((_cart[b.id] ?? 0) > 0) line('${b.displayName} × ${_cart[b.id]}${atClub ? ' · pay at the club' : ''}', money(b.priceCents * _cart[b.id]!), 'line-bottle-${b.id}'),
+        if (sign != null) line('Bottle sign', sign, 'line-sign'),
         if (quote.discountCents > 0) line('Promo ($_appliedCode)', '-${money(quote.discountCents)}', 'line-discount'),
         if (quote.taxCents > 0) line('Tax', money(quote.taxCents), 'line-tax'),
         if (quote.feeCents > 0) line('BottlesUp fee', money(quote.feeCents), 'line-fee'),
