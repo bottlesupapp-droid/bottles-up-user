@@ -8,6 +8,7 @@ import '../../social/widgets/reviews_widgets.dart';
 import '../../../shared/widgets/flyer.dart';
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/site_event.dart';
+import '../../../site/models/ticket_order.dart';
 import '../../../site/money.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../../site/rules/event_rules.dart';
@@ -19,10 +20,10 @@ import '../../../site/when.dart';
 import '../widgets/event_description.dart';
 import '../widgets/event_skeletons.dart';
 
-/// One event: the picture, when and where, what it is, who plays, what to know, and the ticket types with what is left. Choosing one opens the purchase. Reads the website's published
-/// event and its ticket types, so it always shows what the website shows.
+/// One event: the picture, when and where, the ticket types with what is left (above the long text, so they are found without hunting), then what it is, who plays and what to know.
+/// Someone who already has a ticket is told so first. Reads the website's published event and its ticket types, so it always shows what the website shows.
 class EventPageScreen extends ConsumerStatefulWidget {
-  const EventPageScreen({super.key, required this.eventId, this.onBuy, this.onBookTable, this.share});
+  const EventPageScreen({super.key, required this.eventId, this.onBuy, this.onBookTable, this.onShowTicket, this.share});
 
   final String eventId;
 
@@ -31,6 +32,9 @@ class EventPageScreen extends ConsumerStatefulWidget {
 
   /// Where "Book a table" goes: the event's venue, on the event's night. The app opens the venue page; tests give their own.
   final void Function(BuildContext context, SiteEvent event)? onBookTable;
+
+  /// Where "Show ticket" goes for a ticket the person already has. The app opens the ticket; tests give their own.
+  final void Function(BuildContext context, TicketOrder order)? onShowTicket;
 
   /// Shares the event's web address. Replaced in tests.
   final Future<void> Function(String text)? share;
@@ -91,6 +95,13 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
       if (t.id == _tierId) chosen = t;
     }
     final block = chosen == null ? null : tierBlock(chosen, unlocked: true);
+    // A ticket list that cannot be loaded only means no "You're going" box; the event itself still shows.
+    final mine = over
+        ? const <TicketOrder>[]
+        : [
+            for (final o in ref.watch(myTicketOrdersProvider).valueOrNull ?? const <TicketOrder>[])
+              if (o.eventId == e.id && o.isPaid) o,
+          ];
     return Column(
       children: [
         Expanded(
@@ -109,6 +120,16 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
                     const SizedBox(height: 12),
                     _Fact(icon: Icons.calendar_today_outlined, text: formatWhen(e.start), keyName: 'event-when'),
                     if (e.venueName.isNotEmpty) _Fact(icon: Icons.place_outlined, text: [e.venueName, if (e.address != null) e.address!].join(' · '), keyName: 'event-where'),
+                    if (e.address != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 18),
+                        child: TextButton.icon(
+                          key: const Key('event-directions'),
+                          onPressed: () => ref.read(urlOpenerProvider)(mapsSearchUri(e.address!)),
+                          icon: const Icon(Icons.directions_outlined, size: 18),
+                          label: const Text('Directions'),
+                        ),
+                      ),
                     if (e.organizerName != null) _Fact(icon: Icons.verified_outlined, text: 'By ${e.organizerName}${e.organizerVerified ? ' (verified)' : ''}', keyName: 'event-by'),
                     if (over)
                       Container(
@@ -118,6 +139,20 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
                         decoration: BoxDecoration(color: theme.colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
                         child: const Text('This event has ended.'),
                       ),
+                    if (mine.isNotEmpty) _Going(orders: mine, onShow: (o) => (widget.onShowTicket ?? (c, order) => c.push('/tickets/${order.id}'))(context, o)),
+                    const SizedBox(height: 24),
+                    Text('Tickets', style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    if (e.tiers.isEmpty)
+                      Text('Tickets for this event are not on sale yet.', key: const Key('no-tickets'), style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant))
+                    else
+                      for (final t in e.tiers)
+                        _TierTile(
+                          tier: t,
+                          selected: t.id == _tierId,
+                          disabled: over || t.soldOut,
+                          onTap: () => setState(() => _tierId = t.id),
+                        ),
                     if (e.description.isNotEmpty) ...[
                       const SizedBox(height: 16),
                       EventDescription(key: const Key('event-description'), text: e.description),
@@ -134,19 +169,6 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
                       const SizedBox(height: 6),
                       for (final g in e.goodToKnow) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('•  '), Expanded(child: Text(g))])),
                     ],
-                    const SizedBox(height: 24),
-                    Text('Tickets', style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 8),
-                    if (e.tiers.isEmpty)
-                      Text('Tickets for this event are not on sale yet.', key: const Key('no-tickets'), style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant))
-                    else
-                      for (final t in e.tiers)
-                        _TierTile(
-                          tier: t,
-                          selected: t.id == _tierId,
-                          disabled: over || t.soldOut,
-                          onTap: () => setState(() => _tierId = t.id),
-                        ),
                     ReviewsSection(kind: ReviewKind.event, targetId: e.id),
                   ],
                 ),
@@ -183,6 +205,51 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// What the person already holds for this event, with the code the door scans and a way to the ticket itself.
+class _Going extends StatelessWidget {
+  const _Going({required this.orders, required this.onShow});
+
+  final List<TicketOrder> orders;
+  final void Function(TicketOrder order) onShow;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      key: const Key('event-going'),
+      margin: const EdgeInsets.only(top: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: theme.colorScheme.primary, width: 2)),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [Icon(Icons.check_circle, color: theme.colorScheme.primary), const SizedBox(width: 8), Text('You\'re going', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))]),
+            for (final o in orders)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${o.tierName ?? 'Ticket'} × ${o.quantity}', key: Key('going-what-${o.id}')),
+                          Text(o.isUsed ? '${o.ticketCode!} · checked in' : o.ticketCode!, key: Key('going-code-${o.id}'), style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                    FilledButton.tonal(key: Key('going-show-${o.id}'), onPressed: () => onShow(o), child: const Text('Show ticket')),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
