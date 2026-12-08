@@ -178,6 +178,13 @@ void main() {
       expect(dataCollected.firstWhere((s) => s.title == 'Payments').lines.join(' '), allOf(contains('Stripe'), contains('never reach')));
     });
 
+    test('who can see a person on a guest list is said, in the app and in the written list, with that it is off until they turn it on', () {
+      final says = dataCollected.firstWhere((s) => s.title == 'Your profile').lines.join(' ');
+      expect(says, allOf(contains('Show me on guest lists'), contains('with a ticket'), contains('off until you turn it on')));
+      final written = File('docs/DATA_COLLECTED_USER_APP.md').readAsStringSync();
+      expect(written, allOf(contains('Show me on guest lists'), contains('paid ticket'), contains('Off for every person until they turn on')));
+    });
+
     test('every kind declared is said in words in the app\'s own list', () {
       final all = dataCollected.expand((s) => s.lines).join(' ').toLowerCase();
       for (final needle in expected.values) {
