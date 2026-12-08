@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/theme/app_tokens.dart';
 
 /// The look of the BottlesUp customer app, built from the design tokens in [BuTokens] (the colours, corners and type of the app's web prototype).
 ///
-/// The app only uses [darkTheme] today (it is forced to dark). [lightTheme] is the prototype's light look, built the same way so that switching to
-/// it later is one line in `main.dart` plus a pass over the screens; nothing uses it yet.
+/// [darkTheme] and [lightTheme] are built the same way from the two sets of tokens; the app shows the one the phone is set to.
 class AppTheme {
   AppTheme._();
 
@@ -16,24 +16,34 @@ class AppTheme {
 
   static ThemeData get lightTheme => _build(BuTokens.light, Brightness.light);
 
+  /// The clock and battery at the top of the screen: light on a dark page, dark on a light one. (A screen with an app bar sets this itself.)
+  static SystemUiOverlayStyle statusBar(Brightness page) => SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: page == Brightness.dark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: page,
+      );
+
   static ThemeData _build(BuTokens t, Brightness brightness) {
     final dark = brightness == Brightness.dark;
     final text = _textTheme(t);
+    // Words and icons on a filled accent: near-black on the bright dark-look colours, white on the deeper light-look ones.
+    final onAccent = dark ? t.onOrange : Colors.white;
     final scheme = (dark ? const ColorScheme.dark() : const ColorScheme.light()).copyWith(
-      primary: t.orange,
-      onPrimary: t.onOrange,
+      // Screens use `primary` for words as often as for fills, so on light it is the deeper orange. Buttons keep the brand orange (below).
+      primary: t.orangeText,
+      onPrimary: onAccent,
       primaryContainer: t.orangeWash,
       onPrimaryContainer: t.orangeSoft,
       secondary: t.orangeSoft,
-      onSecondary: t.onOrange,
+      onSecondary: onAccent,
       secondaryContainer: t.raised,
       onSecondaryContainer: t.ink,
       tertiary: t.amber,
-      onTertiary: t.onOrange,
+      onTertiary: onAccent,
       tertiaryContainer: t.amber.withValues(alpha: 0.16),
       onTertiaryContainer: t.amber,
       error: t.red,
-      onError: t.onOrange,
+      onError: onAccent,
       errorContainer: t.red.withValues(alpha: 0.16),
       onErrorContainer: t.red,
       surface: t.panel,
@@ -223,7 +233,7 @@ class AppTheme {
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: t.bar,
         elevation: 0,
-        selectedItemColor: t.orange,
+        selectedItemColor: t.orangeText,
         unselectedItemColor: t.muted,
       ),
       navigationBarTheme: NavigationBarThemeData(

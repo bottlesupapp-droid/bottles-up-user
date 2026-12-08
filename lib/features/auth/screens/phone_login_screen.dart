@@ -146,7 +146,6 @@ class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final size = MediaQuery.of(context).size;
 
     return Scaffold(
@@ -159,7 +158,7 @@ class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
               right: -100,
               child: _BlurredCircle(
                 size: size.width * 0.7,
-                color: colorScheme.primary,
+                color: context.bu.orange,
               ),
             ),
             Positioned(
@@ -167,7 +166,7 @@ class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
               left: -80,
               child: _BlurredCircle(
                 size: size.width * 0.6,
-                color: colorScheme.primary,
+                color: context.bu.orange,
               ),
             ),
 

@@ -103,7 +103,7 @@ class ProfileScreenInternal extends ConsumerWidget {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Logout failed: ${e.toString()}'),
-              backgroundColor: Colors.red,
+              backgroundColor: context.bu.red,
             ),
           );
         }
@@ -115,6 +115,7 @@ class ProfileScreenInternal extends ConsumerWidget {
     final shouldDelete = await _showDeleteAccountConfirmation(context);
     if (!shouldDelete || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
+    final red = context.bu.red;
     final router = GoRouter.of(context);
     final service = ref.read(accountServiceProvider);
     // Nothing else can be tapped while the website removes the account.
@@ -132,7 +133,7 @@ class ProfileScreenInternal extends ConsumerWidget {
     }
     if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
     if (problem != null) {
-      messenger.showSnackBar(SnackBar(content: Text(problem), backgroundColor: Colors.red));
+      messenger.showSnackBar(SnackBar(content: Text(problem), backgroundColor: red));
       return;
     }
     resetSocialState(ref);
@@ -205,7 +206,7 @@ class ProfileScreenInternal extends ConsumerWidget {
                           Row(
                             children: [
                               Flexible(child: Text(shownName, key: const Key('profile-name'), style: theme.textTheme.titleLarge?.copyWith(fontSize: 20), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                              if (state.user.emailConfirmedAt != null) ...[const SizedBox(width: 6), Icon(Ionicons.checkmark_circle, size: 18, color: bu.orange)],
+                              if (state.user.emailConfirmedAt != null) ...[const SizedBox(width: 6), Icon(Ionicons.checkmark_circle, size: 18, color: bu.orangeText)],
                             ],
                           ),
                           const SizedBox(height: 4),

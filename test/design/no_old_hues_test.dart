@@ -2,23 +2,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-// Screens that have moved to the design write no hue of their own: every colour is a token (`context.bu.*`) or comes from the theme, so a screen cannot
-// drift from the design (or from the light look, later). The list of folders grows as each phase lands; a screen that must keep a hue goes in
+// No screen writes a hue of its own: every colour is a token (`context.bu.*`) or comes from the theme, so a screen cannot drift from the design, and
+// cannot turn white on white on a phone set to light. A place that must keep one (over a photo or video, or a page that is always black) goes in
 // [allowed] with the reason.
 final _hues = RegExp(r'Colors\.(red|green|orange|blue|amber|yellow|grey|gray|purple|teal|pink|indigo|cyan|white|black\b)');
-final _fonts = RegExp(r'GoogleFonts\.');
+final _fonts = RegExp(r'GoogleFonts\.(?!config)'); // `.config` only sets the package up; it downloads nothing by itself
 
 const _moved = [
-  'lib/features/auth',
-  'lib/features/splash',
-  'lib/shared',
-  'lib/features/discover',
-  'lib/features/tables',
-  'lib/features/bookings_site',
-  'lib/features/tickets_site',
-  'lib/features/split',
-  'lib/core/ui/bu_kit.dart',
-  'lib/theme',
+  'lib',
 ];
 
 /// file:fragment -> why it keeps its hue.
@@ -32,6 +23,14 @@ const _allowed = <String, String>{
   'lib/features/tables/widgets/venue_card.dart:Colors.white': 'the text of that pill',
   'lib/features/tables/widgets/floor_plan.dart:Colors.white': 'a table\'s label sits over the venue\'s own floor-plan picture, whatever its colours',
   'lib/features/tickets_site/widgets/ticket_qr.dart:Colors.white': 'a QR code must be dark on white to be scanned at the door, in either look',
+  'lib/features/social/screens/story_viewer_screen.dart:Colors.black': 'a story is looked at on black (the page is always dark)',
+  'lib/features/social/screens/story_viewer_screen.dart:Colors.white': 'its words and buttons sit on that black',
+  'lib/features/social/screens/reels_screen.dart:Colors.black': 'a reel is watched on black (the page is always dark)',
+  'lib/features/social/screens/reels_screen.dart:Colors.white': 'its words and buttons sit over the video',
+  'lib/features/social/screens/create_post_screen.dart:Colors.white': 'the remove button sits on the picked photo',
+  'lib/features/social/widgets/post_widgets.dart:Colors.white': 'play marks and page dots sit on the photo or video',
+  'lib/features/classic/screens/home_tab.dart:Colors.black': 'the dark date pill over an event\'s picture: it has to read over any photo, in either look',
+  'lib/features/classic/screens/home_tab.dart:Colors.white': 'the date on that pill',
 };
 
 Iterable<File> _dartFiles(String path) {
@@ -41,7 +40,7 @@ Iterable<File> _dartFiles(String path) {
 }
 
 void main() {
-  test('screens that have moved to the design write no hue of their own and download no font', () {
+  test('no screen writes a hue of its own or downloads a font', () {
     final found = <String>[];
     for (final root in _moved) {
       for (final file in _dartFiles(root)) {

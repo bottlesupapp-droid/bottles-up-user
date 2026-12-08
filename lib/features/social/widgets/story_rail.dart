@@ -1,3 +1,4 @@
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,7 +7,6 @@ import '../../../site/models/features.dart';
 import '../../../site/models/post.dart';
 import '../../../site/models/social_profile.dart';
 import '../../../site/providers/site_providers.dart';
-import 'post_widgets.dart';
 import 'profile_widgets.dart';
 
 /// The row of stories at the top of the home feed: your own first, then the profiles you follow that have a story up. The ring is grey once you have watched everything,
@@ -35,7 +35,7 @@ class StoryRail extends ConsumerWidget {
             key: const Key('your-story'),
             profile: actor,
             label: 'Your story',
-            ring: mine == null ? null : Colors.grey,
+            ring: mine == null ? null : context.bu.muted,
             plus: true,
             onTap: () => mine == null ? context.push('/create?kind=story') : context.push('/stories/${actor.handle}'),
           ),
@@ -45,7 +45,7 @@ class StoryRail extends ConsumerWidget {
                 key: Key('story-${i.profile.handle}'),
                 profile: i.profile,
                 label: i.profile.displayName,
-                ring: i.membersOnly ? membersOnlyColor : (i.unseen ? Colors.blueAccent : Colors.grey),
+                ring: i.membersOnly ? context.bu.amber : (i.unseen ? context.bu.orange : context.bu.muted),
                 onTap: () => context.push('/stories/${i.profile.handle}'),
               ),
         ],
@@ -81,7 +81,7 @@ class _Bubble extends StatelessWidget {
               Positioned(
                 right: 0,
                 bottom: 0,
-                child: Container(decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle), child: const Icon(Icons.add, size: 18, color: Colors.white)),
+                child: Container(decoration: BoxDecoration(color: context.bu.orange, shape: BoxShape.circle), child: Icon(Icons.add, size: 18, color: context.bu.onOrange)),
               ),
           ]),
           const SizedBox(height: 4),

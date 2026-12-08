@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 import 'package:bottles_up_user/features/profile/logic/profile_completion.dart';
 import 'package:bottles_up_user/features/profile/widgets/choose_photo.dart';
 import 'package:bottles_up_user/features/profile/widgets/date_of_birth_field.dart';
@@ -138,9 +139,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profile updated successfully!'),
-            backgroundColor: Colors.green,
+          SnackBar(
+            content: const Text('Profile updated successfully!'),
+            backgroundColor: context.bu.green,
           ),
         );
         context.pop();
@@ -149,9 +150,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       logProblem('save profile', e);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('We could not save your profile. Check your connection and try again.'),
-            backgroundColor: Colors.red,
+          SnackBar(
+            content: const Text('We could not save your profile. Check your connection and try again.'),
+            backgroundColor: context.bu.red,
           ),
         );
       }
@@ -214,16 +215,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary,
+                          color: context.bu.orange,
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: Theme.of(context).colorScheme.surface,
                             width: 2,
                           ),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Iconsax.camera,
-                          color: Colors.white,
+                          color: context.bu.onOrange,
                           size: 16,
                         ),
                       ),

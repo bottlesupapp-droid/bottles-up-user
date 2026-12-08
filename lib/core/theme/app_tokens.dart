@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 ///
 /// They come from the app's web prototype (branch `prototype-web`, read from its own stylesheet, so they are the designer's values, not an estimate):
 /// a near-black canvas with panels a step lighter, one orange, soft neutral greys, a green and a red for status. The prototype also has a light look
-/// (warm white); [BuTokens.light] holds it. The app is dark only for now: nothing switches to the light look yet.
+/// (warm white); [BuTokens.light] holds it. The app follows the phone's own light or dark setting.
 ///
 /// Widgets read the tokens with `context.bu`. When a widget is shown under a plain `ThemeData` (most widget tests), `context.bu` answers with
 /// [BuTokens.dark], so nothing needs the extension to be registered to work.
@@ -22,6 +22,7 @@ class BuTokens extends ThemeExtension<BuTokens> {
     required this.ink,
     required this.orange,
     required this.orangeSoft,
+    required this.orangeText,
     required this.orangeWash,
     required this.onOrange,
     required this.green,
@@ -60,8 +61,12 @@ class BuTokens extends ThemeExtension<BuTokens> {
   /// The brand orange (`--brand`).
   final Color orange;
 
-  /// A lighter orange for text links and small marks on a dark page (`--brand-soft`).
+  /// The orange for text links and small marks (`--brand-soft`): lighter than the brand on a dark page, deeper on a light one.
   final Color orangeSoft;
+
+  /// The orange when it is words or a small icon rather than a fill. The brand itself on dark; a deeper orange on light, where the brand is too
+  /// pale to read (2.9 : 1 on white).
+  final Color orangeText;
 
   /// The orange at 14%: the fill of a selected or highlighted thing (`--brand-wash`).
   final Color orangeWash;
@@ -80,7 +85,7 @@ class BuTokens extends ThemeExtension<BuTokens> {
   /// The bottom bar and the top bar: the canvas at 94%, so a page can be seen faintly behind it (`--elevated`).
   final Color bar;
 
-  /// The dark look, which is the only look the app has for now.
+  /// The dark look.
   static const BuTokens dark = BuTokens(
     bg: Color(0xFF090909),
     panel: Color(0xFF131313),
@@ -93,6 +98,7 @@ class BuTokens extends ThemeExtension<BuTokens> {
     ink: Color(0xFFF7F7F5),
     orange: Color(0xFFFF6A00),
     orangeSoft: Color(0xFFFF8A33),
+    orangeText: Color(0xFFFF6A00),
     orangeWash: Color(0x24FF6A00),
     onOrange: Color(0xFF080808),
     green: Color(0xFF47C987),
@@ -101,7 +107,7 @@ class BuTokens extends ThemeExtension<BuTokens> {
     bar: Color(0xF00C0C0C),
   );
 
-  /// The light look of the prototype (`[data-theme="light"]`). Defined and themed, but not switched on anywhere yet.
+  /// The light look of the prototype (`[data-theme="light"]`).
   static const BuTokens light = BuTokens(
     bg: Color(0xFFF7F7F5),
     panel: Color(0xFFFFFFFF),
@@ -113,13 +119,15 @@ class BuTokens extends ThemeExtension<BuTokens> {
     soft: Color(0xFF424242),
     ink: Color(0xFF161616),
     orange: Color(0xFFFF6A00),
-    // The prototype keeps its brand, success and danger colours unchanged in the light look; only the amber (which it does not have) is darkened.
-    orangeSoft: Color(0xFFFF8A33),
+    // The brand orange is the same in both looks (buttons, selected chips). The prototype also reuses its bright orange, green and red for words,
+    // which cannot be read on white, so here the ones used for words are deeper shades: every one is at least 4.5 : 1 on the light surfaces.
+    orangeSoft: Color(0xFFAD4400),
+    orangeText: Color(0xFFAD4400),
     orangeWash: Color(0x24FF6A00),
     onOrange: Color(0xFF080808),
-    green: Color(0xFF47C987),
-    amber: Color(0xFFB86A00),
-    red: Color(0xFFFF5151),
+    green: Color(0xFF17704A),
+    amber: Color(0xFF8C5000),
+    red: Color(0xFFC22626),
     bar: Color(0xF0FFFFFF),
   );
 
@@ -136,6 +144,7 @@ class BuTokens extends ThemeExtension<BuTokens> {
     Color? ink,
     Color? orange,
     Color? orangeSoft,
+    Color? orangeText,
     Color? orangeWash,
     Color? onOrange,
     Color? green,
@@ -155,6 +164,7 @@ class BuTokens extends ThemeExtension<BuTokens> {
         ink: ink ?? this.ink,
         orange: orange ?? this.orange,
         orangeSoft: orangeSoft ?? this.orangeSoft,
+        orangeText: orangeText ?? this.orangeText,
         orangeWash: orangeWash ?? this.orangeWash,
         onOrange: onOrange ?? this.onOrange,
         green: green ?? this.green,
@@ -179,6 +189,7 @@ class BuTokens extends ThemeExtension<BuTokens> {
       ink: mix(ink, other.ink),
       orange: mix(orange, other.orange),
       orangeSoft: mix(orangeSoft, other.orangeSoft),
+      orangeText: mix(orangeText, other.orangeText),
       orangeWash: mix(orangeWash, other.orangeWash),
       onOrange: mix(onOrange, other.onOrange),
       green: mix(green, other.green),

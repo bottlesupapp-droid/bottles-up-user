@@ -1,3 +1,4 @@
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -144,9 +145,9 @@ void main() {
         return (deco?.border as Border?)?.top.color;
       }
 
-      expect(ringOf('story-members'), const Color(0xFFFF6B00), reason: 'Members Only is orange');
-      expect(ringOf('story-seen'), Colors.grey);
-      expect(ringOf('story-newone'), Colors.blueAccent);
+      expect(ringOf('story-members'), BuTokens.dark.amber, reason: 'Members Only is gold');
+      expect(ringOf('story-seen'), BuTokens.dark.muted);
+      expect(ringOf('story-newone'), BuTokens.dark.orange);
       expect(ringOf('your-story'), isNull, reason: 'no story yet: no ring');
     });
 

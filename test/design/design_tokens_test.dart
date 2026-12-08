@@ -32,6 +32,7 @@ void main() {
     test('the one orange, its lighter twin, its 14% wash, and the near-black that goes on it', () {
       expect(t.orange, const Color(0xFFFF6A00));
       expect(t.orangeSoft, const Color(0xFFFF8A33));
+      expect(t.orangeText, t.orange, reason: 'on dark the brand orange reads as words');
       expect(t.orangeWash, const Color(0x24FF6A00));
       expect(t.onOrange, const Color(0xFF080808));
     });
@@ -60,7 +61,7 @@ void main() {
     });
   });
 
-  group('the light tokens are the prototype\'s (not switched on yet)', () {
+  group('the light tokens', () {
     const t = BuTokens.light;
 
     test('surfaces and text', () {
@@ -74,11 +75,28 @@ void main() {
       expect(t.muted, const Color(0xFF626262));
     });
 
-    test('the brand does not change in the light look', () {
+    test('the brand fill is the same orange as on dark; the colours used for words are deeper', () {
       expect(t.orange, BuTokens.dark.orange);
-      expect(t.orangeSoft, BuTokens.dark.orangeSoft);
-      expect(t.green, BuTokens.dark.green);
-      expect(t.red, BuTokens.dark.red);
+      expect(t.onOrange, BuTokens.dark.onOrange);
+      expect(t.orangeSoft, const Color(0xFFAD4400));
+      expect(t.orangeText, const Color(0xFFAD4400));
+      expect(t.green, const Color(0xFF17704A));
+      expect(t.red, const Color(0xFFC22626));
+      expect(t.amber, const Color(0xFF8C5000));
+    });
+
+    test('words in orange, green, red and amber are readable on the surfaces, and so are words on a tint of themselves', () {
+      for (final surface in [t.bg, t.panel, t.panel2]) {
+        for (final text in [t.orangeText, t.orangeSoft, t.green, t.red, t.amber]) {
+          expect(_contrast(text, surface), greaterThanOrEqualTo(4.5), reason: '$text on $surface');
+          // A status pill: the word on a 16% wash of its own colour.
+          expect(_contrast(text, Color.alphaBlend(text.withValues(alpha: 0.16), t.panel)), greaterThanOrEqualTo(4.4), reason: '$text on its own wash');
+        }
+      }
+      // White goes on the deeper colours (error buttons, the red and green message bars).
+      for (final fill in [t.orangeText, t.green, t.red, t.amber]) {
+        expect(_contrast(Colors.white, fill), greaterThanOrEqualTo(4.5), reason: 'white on $fill');
+      }
     });
 
     test('ink, soft and muted are readable on the surfaces', () {
@@ -109,6 +127,8 @@ void main() {
     test('copyWith changes one colour and keeps the rest', () {
       final t = BuTokens.dark.copyWith(orange: Colors.blue);
       expect(t.orange, Colors.blue);
+      expect(BuTokens.dark.copyWith(orangeText: Colors.blue).orangeText, Colors.blue);
+      expect(t.orangeText, BuTokens.dark.orangeText);
       expect(t.bg, BuTokens.dark.bg);
       expect(t.bar, BuTokens.dark.bar);
       expect(t.onOrange, BuTokens.dark.onOrange);

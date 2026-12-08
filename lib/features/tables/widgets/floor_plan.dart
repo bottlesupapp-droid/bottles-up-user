@@ -25,7 +25,6 @@ class FloorPlan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     Widget overlay() => Positioned.fill(
           child: LayoutBuilder(
             builder: (context, box) {
@@ -41,7 +40,7 @@ class FloorPlan extends StatelessWidget {
                         taken: canPick && unavailable.contains(t.id),
                         enabled: canPick && !unavailable.contains(t.id),
                         onTap: () => onPick(t),
-                        color: theme.colorScheme.primary,
+                        color: BuTokens.dark.orange,
                       ),
                     ),
                 ],
@@ -74,7 +73,8 @@ class _Spot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bu = context.bu;
+    // The dark tokens in both looks: the spots sit over the venue's own picture and carry white names, which light fills would swallow.
+    const bu = BuTokens.dark;
     final border = taken ? bu.muted.withValues(alpha: 0.7) : (enabled ? color : bu.muted);
     return Tooltip(
       message: '${table.name} · up to ${table.maxGuests} guests · ${tablePriceLabel(table)}',

@@ -37,7 +37,7 @@ class EventCard extends StatelessWidget {
                     child: Container(
                       key: const Key('event-live'),
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(color: theme.colorScheme.primary, borderRadius: BorderRadius.circular(BuRadius.pill)),
+                      decoration: BoxDecoration(color: context.bu.orange, borderRadius: BorderRadius.circular(BuRadius.pill)),
                       child: Text('Happening now', style: TextStyle(color: context.bu.onOrange, fontWeight: FontWeight.w700, fontSize: 12)),
                     ),
                   ),

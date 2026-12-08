@@ -1,3 +1,4 @@
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -81,7 +82,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
                               for (var s = 5; s >= 1; s--)
                                 Row(children: [
                                   SizedBox(width: 14, child: Text('$s')),
-                                  const Icon(Icons.star, size: 12, color: Color(0xFFFFB300)),
+                                  Icon(Icons.star, size: 12, color: context.bu.amber),
                                   const SizedBox(width: 6),
                                   Expanded(child: LinearProgressIndicator(key: Key('bar-$s'), value: _summary.count == 0 ? 0 : _summary.stars[s - 1] / _summary.count, minHeight: 6)),
                                   const SizedBox(width: 6),
