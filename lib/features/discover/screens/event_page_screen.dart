@@ -22,6 +22,7 @@ import '../logic/calendar.dart';
 import '../widgets/event_content.dart';
 import '../widgets/event_description.dart';
 import '../widgets/event_skeletons.dart';
+import '../widgets/private_address.dart';
 
 /// One event: the picture, when and where, the ticket types with what is left (above the long text, so they are found without hunting), then what it is, who plays and what to know.
 /// Someone who already has a ticket is told so first. Reads the website's published event and its ticket types, so it always shows what the website shows.
@@ -156,6 +157,8 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
                           label: const Text('Directions'),
                         ),
                       ),
+                    // No public address: it may be a private one.
+                    if (e.address == null && !over) PrivateAddress(eventId: e.id),
                     if (e.organizerName != null) _Fact(icon: Icons.verified_outlined, text: 'By ${e.organizerName}${e.organizerVerified ? ' (verified)' : ''}', keyName: 'event-by'),
                     if (over)
                       Container(

@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/event_place.dart';
 import '../models/site_event.dart';
 import '../site_error.dart';
 
@@ -22,6 +23,17 @@ class SiteEventsService {
     } catch (error) {
       logProblem('load the event page extras', error);
       return const EventExtras();
+    }
+  }
+
+  /// Whether the event's address is private and, for someone holding a ticket, what they may see of it now. Anything that goes wrong
+  /// (a database without private addresses yet) reads as an ordinary event.
+  Future<EventPlace> place(String id) async {
+    try {
+      return parseEventPlace(await _db.rpc('my_event_location', params: {'p_event': id}));
+    } catch (error) {
+      logProblem('ask about the event address', error);
+      return EventPlace.ordinary;
     }
   }
 
