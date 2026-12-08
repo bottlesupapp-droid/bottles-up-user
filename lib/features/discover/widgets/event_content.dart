@@ -160,6 +160,9 @@ class WhosGoing extends ConsumerWidget {
     if (!ref.watch(featureOnProvider(Feature.social))) return const SizedBox.shrink();
     final list = ref.watch(guestListProvider(eventId)).valueOrNull;
     if (list == null || !list.available) return const SizedBox.shrink();
+    // Nobody is listed until they turn it on, so say which it is. Unknown (still loading, or it failed) claims neither.
+    final me = ref.watch(ownProfileProvider);
+    final shown = me == null ? null : ref.watch(onGuestListsProvider(me.id)).valueOrNull;
     final theme = Theme.of(context);
     final quiet = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     return Column(
@@ -198,7 +201,13 @@ class WhosGoing extends ConsumerWidget {
           ),
         Row(
           children: [
-            Expanded(child: Text('Other ticket holders may see you here.', style: quiet)),
+            Expanded(
+              child: Text(
+                switch (shown) { true => 'Other ticket holders may see you here.', false => "You're not on this list. Turn it on in Privacy.", null => '' },
+                key: const Key('whos-going-me'),
+                style: quiet,
+              ),
+            ),
             TextButton(key: const Key('whos-going-privacy'), onPressed: () => context.push('/me/settings'), child: const Text('Privacy')),
           ],
         ),

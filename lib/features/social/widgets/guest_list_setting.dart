@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../../site/site_error.dart';
 
-/// "Show me on guest lists", for a person's own profile. On until they turn it off.
+/// "Show me on guest lists", for a person's own profile. Off until they turn it on.
 class GuestListSetting extends ConsumerStatefulWidget {
   const GuestListSetting({super.key, required this.actor});
 
