@@ -9,6 +9,7 @@ import '../../../site/providers/site_providers.dart';
 import '../../../site/rules/profile_rules.dart';
 import '../../../site/site_error.dart';
 import '../widgets/username_field.dart';
+import '../widgets/age_check.dart';
 
 /// Create a business profile (a DJ, a photographer, an event group...) or edit one the person owns or manages. A venue's profile is created by the venue's business in BottlesUp Business.
 class BusinessProfileScreen extends ConsumerWidget {
@@ -20,6 +21,7 @@ class BusinessProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final title = profileId == null ? 'New business profile' : 'Edit business profile';
+    if (ref.watch(socialAgeLockedProvider)) return AgeCheckPage(title: title);
     if (!ref.watch(featureOnProvider(Feature.social))) {
       return Scaffold(appBar: AppBar(title: Text(title)), body: const EmptyState(icon: Icons.hourglass_empty, title: 'Coming soon', text: 'Profiles are not open yet.'));
     }

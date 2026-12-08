@@ -9,6 +9,7 @@ import '../../../site/providers/site_providers.dart';
 import '../../../site/rules/profile_rules.dart';
 import '../../../site/site_error.dart';
 import '../../recognition/widgets/rank_badge.dart';
+import 'age_check.dart';
 
 /// A round picture, or the person's initials when there is none.
 class ProfileAvatar extends StatelessWidget {
@@ -145,6 +146,7 @@ class ActorGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(socialAgeLockedProvider)) return AgeCheckPage(title: title);
     final on = ref.watch(featureOnProvider(Feature.social));
     if (!on) return Scaffold(appBar: AppBar(title: Text(title)), body: const EmptyState(icon: Icons.hourglass_empty, title: 'Coming soon', text: 'Profiles are not open yet.'));
     final profiles = ref.watch(myProfilesProvider);

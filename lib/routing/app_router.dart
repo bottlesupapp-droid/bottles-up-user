@@ -42,6 +42,7 @@ import 'package:bottles_up_user/features/social/screens/story_viewer_screen.dart
 import 'package:bottles_up_user/features/social/screens/people_list_screen.dart';
 import 'package:bottles_up_user/features/social/screens/people_search_screen.dart';
 import 'package:bottles_up_user/features/social/screens/social_profile_screen.dart';
+import 'package:bottles_up_user/features/social/widgets/age_check.dart';
 import 'package:bottles_up_user/features/social/screens/social_setup_screen.dart';
 import 'package:bottles_up_user/features/hire/screens/hire_form_screen.dart';
 import 'package:bottles_up_user/features/billing/screens/earnings_screen.dart';
@@ -337,7 +338,8 @@ final List<RouteBase> appRoutes = [
     path: '/tickets/:id',
     builder: (context, state) => TicketScreen(orderId: state.pathParameters['id']!),
   ),
-  // Social: profiles, following, blocking. Every screen asks first whether BottlesUp has switched social on.
+  // Social: profiles, following, blocking. Every screen asks first whether BottlesUp has switched social on and whether the person is old
+  // enough: most do it themselves (ActorGate, the setup screens); the rest are wrapped in SocialAgeGate here.
   GoRoute(path: '/me/setup', builder: (context, state) => const SocialSetupScreen()),
   GoRoute(path: '/me/business/new', builder: (context, state) => const BusinessProfileScreen()),
   GoRoute(path: '/me/business/:id/edit', builder: (context, state) => BusinessProfileScreen(profileId: state.pathParameters['id']!)),
@@ -374,15 +376,15 @@ final List<RouteBase> appRoutes = [
   GoRoute(path: '/me/hiring', builder: (context, state) => const HiringRequestsScreen()),
   GoRoute(path: '/me/pro-requests', builder: (context, state) => const HiringRequestsScreen(asProvider: true)),
   GoRoute(path: '/me/services', builder: (context, state) => const ProServicesScreen()),
-  GoRoute(path: '/pros/:id/request', builder: (context, state) => ProRequestFormScreen(providerId: state.pathParameters['id']!)),
-  GoRoute(path: '/hiring/bookings/:id', builder: (context, state) => HiringBookingScreen(bookingId: state.pathParameters['id']!)),
-  GoRoute(path: '/hiring/:id', builder: (context, state) => HiringRequestScreen(requestId: state.pathParameters['id']!)),
+  GoRoute(path: '/pros/:id/request', builder: (context, state) => SocialAgeGate(child: ProRequestFormScreen(providerId: state.pathParameters['id']!))),
+  GoRoute(path: '/hiring/bookings/:id', builder: (context, state) => SocialAgeGate(child: HiringBookingScreen(bookingId: state.pathParameters['id']!))),
+  GoRoute(path: '/hiring/:id', builder: (context, state) => SocialAgeGate(child: HiringRequestScreen(requestId: state.pathParameters['id']!))),
   // Teams, asking a venue to host an event, and the shared workspace of a hire. A hire is opened as the group's or the venue's profile (`as`).
   GoRoute(path: '/me/team', builder: (context, state) => const TeamScreen()),
   GoRoute(path: '/me/hires', builder: (context, state) => const HiresScreen()),
   GoRoute(path: '/me/hire-requests', builder: (context, state) => const HiresScreen(asVenue: true)),
   GoRoute(path: '/venues/:id/host', builder: (context, state) => HireFormScreen(venueId: state.pathParameters['id']!)),
-  GoRoute(path: '/hires/:id', builder: (context, state) => HireScreen(hireId: state.pathParameters['id']!, actorId: state.uri.queryParameters['as'])),
+  GoRoute(path: '/hires/:id', builder: (context, state) => SocialAgeGate(child: HireScreen(hireId: state.pathParameters['id']!, actorId: state.uri.queryParameters['as']))),
   // Subscriptions, referrals, tips and earnings.
   GoRoute(path: '/me/subscription', builder: (context, state) => const SubscriptionScreen()),
   GoRoute(path: '/me/earnings', builder: (context, state) => const EarningsScreen()),
@@ -393,11 +395,11 @@ final List<RouteBase> appRoutes = [
   GoRoute(path: '/jobs', builder: (context, state) => const OpportunitiesScreen()),
   GoRoute(path: '/jobs/:id', builder: (context, state) => JobScreen(jobId: state.pathParameters['id']!)),
   GoRoute(path: '/me/jobs', builder: (context, state) => const MyJobsScreen()),
-  GoRoute(path: '/me/jobs/new', builder: (context, state) => JobFormScreen(asId: state.uri.queryParameters['as'] ?? '')),
-  GoRoute(path: '/me/jobs/:id/edit', builder: (context, state) => JobFormScreen(asId: state.uri.queryParameters['as'] ?? '', jobId: state.pathParameters['id'])),
-  GoRoute(path: '/me/jobs/:id/applications', builder: (context, state) => JobApplicationsScreen(jobId: state.pathParameters['id']!, asId: state.uri.queryParameters['as'] ?? '')),
+  GoRoute(path: '/me/jobs/new', builder: (context, state) => SocialAgeGate(child: JobFormScreen(asId: state.uri.queryParameters['as'] ?? ''))),
+  GoRoute(path: '/me/jobs/:id/edit', builder: (context, state) => SocialAgeGate(child: JobFormScreen(asId: state.uri.queryParameters['as'] ?? '', jobId: state.pathParameters['id']))),
+  GoRoute(path: '/me/jobs/:id/applications', builder: (context, state) => SocialAgeGate(child: JobApplicationsScreen(jobId: state.pathParameters['id']!, asId: state.uri.queryParameters['as'] ?? ''))),
   GoRoute(path: '/me/applications', builder: (context, state) => const MyApplicationsScreen()),
-  GoRoute(path: '/explore', builder: (context, state) => const ExploreScreen()),
+  GoRoute(path: '/explore', builder: (context, state) => const SocialAgeGate(child: ExploreScreen())),
   GoRoute(path: '/explore/professionals', builder: (context, state) => const ProfessionalsScreen()),
   GoRoute(
     path: '/reviews/:kind/:id',

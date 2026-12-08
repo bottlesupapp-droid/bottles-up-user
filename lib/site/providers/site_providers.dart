@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/age/social_age.dart';
 import '../models/billing.dart';
 import '../models/features.dart';
 import '../models/hire.dart';
@@ -85,8 +86,18 @@ final socialProfilesServiceProvider = Provider<SocialProfilesService>((ref) => S
 /// Which parts of the app BottlesUp has switched on. Read once per run; a failed read keeps everything new switched off.
 final featuresProvider = FutureProvider<SiteFeatures>((ref) => ref.watch(featuresServiceProvider).features());
 
-/// Is this feature on right now? False while the switches are still loading.
-final featureOnProvider = Provider.family<bool, String>((ref, key) => ref.watch(featuresProvider).valueOrNull?.isOn(key) ?? false);
+/// Is this feature on for this person right now? False while the switches are still loading. Social also needs the phone to have said they
+/// are 18 or over.
+final featureOnProvider = Provider.family<bool, String>((ref, key) {
+  final on = ref.watch(featuresProvider).valueOrNull?.isOn(key) ?? false;
+  return key == Feature.social ? on && ref.watch(socialAgeProvider).confirmed : on;
+});
+
+/// BottlesUp has switched social on, whoever is looking.
+final socialSwitchedOnProvider = Provider<bool>((ref) => ref.watch(featuresProvider).valueOrNull?.isOn(Feature.social) ?? false);
+
+/// Social is switched on but this person has not been found old enough: closed to them.
+final socialAgeLockedProvider = Provider<bool>((ref) => ref.watch(socialSwitchedOnProvider) && !ref.watch(socialAgeProvider).confirmed);
 
 /// Every profile the signed-in person may act as, their own first. Forget it when someone signs out ([resetSocialState]).
 final myProfilesProvider = FutureProvider<List<SocialProfile>>((ref) => ref.watch(socialProfilesServiceProvider).myProfiles());
@@ -96,6 +107,7 @@ final selectedProfileIdProvider = StateProvider<String?>((ref) => null);
 
 /// The profile the person is acting as now: the one they picked while they still may, otherwise their own. Null while the list loads or when they have none yet.
 final actorProfileProvider = Provider<SocialProfile?>((ref) {
+  if (ref.watch(socialAgeLockedProvider)) return null;
   final mine = ref.watch(myProfilesProvider).valueOrNull;
   if (mine == null || mine.isEmpty) return null;
   final picked = ref.watch(selectedProfileIdProvider);
@@ -304,6 +316,7 @@ final eventExtrasProvider = FutureProvider.autoDispose.family<EventExtras, Strin
 
 /// The person's own profile (never a business they act as): tickets, and so guest lists, are the person's.
 final ownProfileProvider = Provider<SocialProfile?>((ref) {
+  if (ref.watch(socialAgeLockedProvider)) return null;
   for (final p in ref.watch(myProfilesProvider).valueOrNull ?? const <SocialProfile>[]) {
     if (!p.isBusiness && !p.suspended) return p;
   }

@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import '../support/fake_website.dart';
+import '../support/adult.dart';
 import '../support/pump_site.dart';
 
 String textOf(WidgetTester tester, String key) => tester.widget<Text>(find.byKey(Key(key))).data!;
@@ -314,7 +315,7 @@ void main() {
       tester.view.physicalSize = const Size(800, 2200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final container = ProviderContainer(overrides: [siteClientProvider.overrideWithValue(site.client)]);
+      final container = ProviderContainer(overrides: [siteClientProvider.overrideWithValue(site.client), adultForSocial]);
       addTearDown(container.dispose);
       await container.read(featuresProvider.future);
       await tester.pumpWidget(UncontrolledProviderScope(container: container, child: MaterialApp.router(routerConfig: router)));

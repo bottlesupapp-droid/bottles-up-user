@@ -9,6 +9,7 @@ import '../../../site/providers/site_providers.dart';
 import '../../../site/rules/profile_rules.dart';
 import '../../../site/site_error.dart';
 import '../widgets/username_field.dart';
+import '../widgets/age_check.dart';
 
 /// Set up, or change, the person's own profile: name, username, city, a few words about them, links, what they like, and whether anyone can follow them or only people they approve.
 class SocialSetupScreen extends ConsumerWidget {
@@ -16,6 +17,7 @@ class SocialSetupScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(socialAgeLockedProvider)) return const AgeCheckPage(title: 'Your profile');
     if (!ref.watch(featureOnProvider(Feature.social))) {
       return Scaffold(appBar: AppBar(title: const Text('Your profile')), body: const EmptyState(icon: Icons.hourglass_empty, title: 'Coming soon', text: 'Profiles are not open yet.'));
     }
