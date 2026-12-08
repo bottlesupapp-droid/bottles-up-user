@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:bottles_up_user/core/ui/bu_kit.dart';
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -94,7 +96,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         final unreadNotifications = ref.watch(unreadNotificationsProvider(actor.id)).valueOrNull ?? 0;
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Messages'),
+            toolbarHeight: 76,
+            titleSpacing: BuSpace.page,
+            title: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              const BuEyebrow('Inbox'),
+              const SizedBox(height: 2),
+              Text('Messages', style: Theme.of(context).textTheme.displaySmall),
+            ]),
             actions: [
               IconButton(
                 key: const Key('open-notifications'),
@@ -110,9 +118,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           ),
           body: Column(children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              padding: const EdgeInsets.fromLTRB(BuSpace.page, BuSpace.s, BuSpace.page, BuSpace.xs),
               child: SegmentedButton<bool>(
                 key: const Key('inbox-box'),
+                expandedInsets: EdgeInsets.zero,
                 showSelectedIcon: false,
                 segments: [
                   const ButtonSegment(value: false, label: Text('Messages')),

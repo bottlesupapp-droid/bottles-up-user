@@ -1,3 +1,5 @@
+import 'package:bottles_up_user/core/ui/bu_kit.dart';
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,7 +10,6 @@ import '../../../site/rules/hiring_rules.dart';
 import '../../../site/site_error.dart';
 import '../../hire/widgets/hire_widgets.dart';
 import 'business_tools_card.dart';
-import 'my_night_card.dart';
 import 'profile_widgets.dart';
 import 'switcher_sheet.dart';
 
@@ -22,7 +23,7 @@ class SocialEntryCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final profiles = ref.watch(myProfilesProvider);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: const EdgeInsets.fromLTRB(BuSpace.page, 0, BuSpace.page, BuSpace.l),
       child: profiles.when(
         loading: () => const SizedBox(height: 72, child: Center(child: CircularProgressIndicator())),
         error: (e, _) => Card(
@@ -35,88 +36,143 @@ class SocialEntryCard extends ConsumerWidget {
         data: (list) {
           final actor = ref.watch(actorProfileProvider);
           if (actor == null) {
-            return Card(
+            return BuListCard(
               key: const Key('social-entry'),
-              child: ListTile(
-                key: const Key('setup-prompt'),
-                leading: const Icon(Icons.person_add_alt_1_outlined),
-                title: const Text('Set up your profile'),
-                subtitle: const Text('Pick a username, find people and be found.'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push('/me/setup'),
-              ),
+              children: [
+                BuListRow(
+                  key: const Key('setup-prompt'),
+                  icon: Icons.person_add_alt_1_outlined,
+                  title: 'Set up your profile',
+                  subtitle: 'Pick a username, find people and be found.',
+                  onTap: () => context.push('/me/setup'),
+                ),
+              ],
             );
           }
-          final card = Card(
-            key: const Key('social-entry'),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  ProfileAvatar(profile: actor, size: 52),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        Flexible(child: Text(actor.displayName, key: const Key('entry-name'), maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-                        if (actor.verified) ...[const SizedBox(width: 4), const VerifiedTick()],
-                      ]),
-                      Text('@${actor.handle}${actor.isBusiness ? ' (business)' : ''}', style: theme.textTheme.bodySmall),
+          final unread = ref.watch(featureOnProvider(Feature.inbox)) ? (ref.watch(inboxCountsProvider(actor.id)).valueOrNull?.badge ?? 0) : 0;
+          final card = BuCard(
+            padding: const EdgeInsets.all(BuSpace.m),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                ProfileAvatar(profile: actor, size: 52),
+                const SizedBox(width: BuSpace.m),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Flexible(child: Text(actor.displayName, key: const Key('entry-name'), maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium)),
+                      if (actor.verified) ...[const SizedBox(width: 4), const VerifiedTick()],
                     ]),
-                  ),
-                ]),
-                const SizedBox(height: 8),
-                Wrap(spacing: 8, children: [
-                  if (ref.watch(featureOnProvider(Feature.inbox)))
-                    OutlinedButton(
-                      key: const Key('open-inbox'),
-                      onPressed: () => context.push('/inbox'),
-                      child: Badge(isLabelVisible: (ref.watch(inboxCountsProvider(actor.id)).valueOrNull?.badge ?? 0) > 0, label: Text('${ref.watch(inboxCountsProvider(actor.id)).valueOrNull?.badge ?? 0}'), child: const Text('Messages')),
-                    ),
-                  OutlinedButton(key: const Key('open-bookings'), onPressed: () => context.push('/me/bookings'), child: const Text('My Night')),
-                  OutlinedButton(key: const Key('open-explore'), onPressed: () => context.push('/explore'), child: const Text('Explore')),
-                  FilledButton(key: const Key('open-feed'), onPressed: () => context.push('/feed'), child: const Text('Home feed')),
-                  FilledButton.tonal(key: const Key('view-profile'), onPressed: () => context.push('/u/${actor.handle}'), child: const Text('View profile')),
-                  OutlinedButton(key: const Key('open-create-post'), onPressed: () => context.push('/create'), child: const Text('Create')),
-                  OutlinedButton(key: const Key('find-people'), onPressed: () => context.push('/people'), child: const Text('Find people')),
-                  if (list.length > 1) OutlinedButton(key: const Key('open-switcher'), onPressed: () => showProfileSwitcher(context), child: const Text('Switch')),
-                ]),
-                const Divider(height: 24),
-                Wrap(spacing: 16, children: [
-                  if (actor.isPrivate) TextButton(key: const Key('open-requests'), onPressed: () => context.push('/people/requests'), child: const Text('Follow requests')),
-                  TextButton(key: const Key('open-saved'), onPressed: () => context.push('/me/saved'), child: const Text('Saved posts')),
-                  if (ref.watch(featureOnProvider(Feature.marketplace))) TextButton(key: const Key('open-hiring'), onPressed: () => context.push('/me/hiring'), child: const Text('Professionals I asked')),
-                  if (ref.watch(teamsOnProvider) && isProfessional(actor)) TextButton(key: const Key('open-team'), onPressed: () => context.push('/me/team'), child: const Text('Team')),
-                  if (ref.watch(featureOnProvider(Feature.venueHire)) && isOrganizerProfile(actor)) TextButton(key: const Key('open-hires'), onPressed: () => context.push('/me/hires'), child: const Text('My hires')),
-                  if (ref.watch(featureOnProvider(Feature.venueHire)) && isVenueProfile(actor)) TextButton(key: const Key('open-hire-requests-link'), onPressed: () => context.push('/me/hire-requests'), child: const Text('Hire requests')),
-                  if (ref.watch(featureOnProvider(Feature.marketplace)) && isProfessional(actor)) ...[
-                    TextButton(key: const Key('open-pro-requests'), onPressed: () => context.push('/me/pro-requests'), child: const Text('Requests for me')),
-                    TextButton(key: const Key('open-services'), onPressed: () => context.push('/me/services'), child: const Text('My services')),
-                  ],
-                  if (ref.watch(earningsOnProvider) && actor.isBusiness) TextButton(key: const Key('open-earnings'), onPressed: () => context.push('/me/earnings'), child: const Text('Earnings')),
-                  if (ref.watch(featureOnProvider(Feature.subscriptions)) && isProfessional(actor)) TextButton(key: const Key('open-subscription'), onPressed: () => context.push('/me/subscription'), child: const Text('Subscription')),
-                  if (ref.watch(featureOnProvider(Feature.referrals))) TextButton(key: const Key('open-referrals'), onPressed: () => context.push('/me/referrals'), child: const Text('Referrals')),
-                  if (ref.watch(featureOnProvider(Feature.ranks))) TextButton(key: const Key('open-recognition'), onPressed: () => context.push('/me/recognition'), child: const Text('Rank and awards')),
-                  if (ref.watch(featureOnProvider(Feature.jobs))) ...[
-                    TextButton(key: const Key('open-opportunities'), onPressed: () => context.push('/jobs'), child: const Text('Opportunities')),
-                    TextButton(key: const Key('open-applications'), onPressed: () => context.push('/me/applications'), child: const Text('My applications')),
-                    if (actor.isBusiness) TextButton(key: const Key('open-jobs'), onPressed: () => context.push('/me/jobs'), child: const Text('My jobs')),
-                  ],
-                  if (ref.watch(featureOnProvider(Feature.membersOnly))) TextButton(key: const Key('open-members'), onPressed: () => context.push('/me/members'), child: const Text('Members Only')),
-                  TextButton(key: const Key('open-settings'), onPressed: () => context.push('/me/settings'), child: const Text('Privacy and notifications')),
-                  TextButton(key: const Key('open-blocked'), onPressed: () => context.push('/people/blocked'), child: const Text('Blocked profiles')),
-                  TextButton(key: const Key('open-rules'), onPressed: () => context.push('/rules'), child: const Text('Community rules')),
-                  if (list.length == 1) TextButton(key: const Key('open-new-business'), onPressed: () => context.push('/me/business/new'), child: const Text('Create a business profile')),
-                ]),
+                    Text('@${actor.handle}${actor.isBusiness ? ' (business)' : ''}', style: theme.textTheme.bodySmall),
+                  ]),
+                ),
               ]),
-            ),
+              const SizedBox(height: BuSpace.m),
+              _Tiles(children: [
+                _Tile(key: const Key('view-profile'), icon: Icons.account_circle_outlined, label: 'View profile', onTap: () => context.push('/u/${actor.handle}')),
+                _Tile(key: const Key('find-people'), icon: Icons.search, label: 'Find people', onTap: () => context.push('/people')),
+                if (ref.watch(featureOnProvider(Feature.inbox)))
+                  _Tile(key: const Key('open-inbox'), icon: Icons.chat_bubble_outline, label: 'Messages', badge: unread, onTap: () => context.push('/inbox')),
+                _Tile(key: const Key('open-bookings'), icon: Icons.confirmation_number_outlined, label: 'My Night', onTap: () => context.push('/me/bookings')),
+                _Tile(key: const Key('open-feed'), icon: Icons.dynamic_feed_outlined, label: 'Home feed', onTap: () => context.push('/feed')),
+                _Tile(key: const Key('open-explore'), icon: Icons.explore_outlined, label: 'Explore', onTap: () => context.push('/explore')),
+                _Tile(key: const Key('open-create-post'), icon: Icons.add_box_outlined, label: 'Create', onTap: () => context.push('/create')),
+                if (list.length > 1) _Tile(key: const Key('open-switcher'), icon: Icons.swap_horiz, label: 'Switch', onTap: () => showProfileSwitcher(context)),
+              ]),
+            ]),
           );
-          return Column(children: [
-            const MyNightCard(),
+          return Column(key: const Key('social-entry'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             card,
-            if (actor.isBusiness) const Padding(padding: EdgeInsets.only(top: 12), child: BusinessToolsCard()),
+            const SizedBox(height: BuSpace.m),
+            BuListCard(children: [
+              if (actor.isPrivate)
+                BuListRow(key: const Key('open-requests'), icon: Icons.person_add_outlined, title: 'Follow requests', onTap: () => context.push('/people/requests')),
+              BuListRow(key: const Key('open-saved'), icon: Icons.bookmark_border, title: 'Saved posts', onTap: () => context.push('/me/saved')),
+              if (ref.watch(featureOnProvider(Feature.marketplace)))
+                BuListRow(key: const Key('open-hiring'), icon: Icons.handshake_outlined, title: 'Professionals I asked', onTap: () => context.push('/me/hiring')),
+              if (ref.watch(teamsOnProvider) && isProfessional(actor))
+                BuListRow(key: const Key('open-team'), icon: Icons.group_outlined, title: 'Team', onTap: () => context.push('/me/team')),
+              if (ref.watch(featureOnProvider(Feature.venueHire)) && isOrganizerProfile(actor))
+                BuListRow(key: const Key('open-hires'), icon: Icons.event_available_outlined, title: 'My hires', onTap: () => context.push('/me/hires')),
+              if (ref.watch(featureOnProvider(Feature.venueHire)) && isVenueProfile(actor))
+                BuListRow(key: const Key('open-hire-requests-link'), icon: Icons.inbox_outlined, title: 'Hire requests', onTap: () => context.push('/me/hire-requests')),
+              if (ref.watch(featureOnProvider(Feature.marketplace)) && isProfessional(actor))
+                BuListRow(key: const Key('open-pro-requests'), icon: Icons.assignment_outlined, title: 'Requests for me', onTap: () => context.push('/me/pro-requests')),
+              if (ref.watch(featureOnProvider(Feature.marketplace)) && isProfessional(actor))
+                BuListRow(key: const Key('open-services'), icon: Icons.design_services_outlined, title: 'My services', onTap: () => context.push('/me/services')),
+              if (ref.watch(earningsOnProvider) && actor.isBusiness)
+                BuListRow(key: const Key('open-earnings'), icon: Icons.payments_outlined, title: 'Earnings', onTap: () => context.push('/me/earnings')),
+              if (ref.watch(featureOnProvider(Feature.subscriptions)) && isProfessional(actor))
+                BuListRow(key: const Key('open-subscription'), icon: Icons.card_membership_outlined, title: 'Subscription', onTap: () => context.push('/me/subscription')),
+              if (ref.watch(featureOnProvider(Feature.referrals)))
+                BuListRow(key: const Key('open-referrals'), icon: Icons.redeem_outlined, title: 'Referrals', onTap: () => context.push('/me/referrals')),
+              if (ref.watch(featureOnProvider(Feature.ranks)))
+                BuListRow(key: const Key('open-recognition'), icon: Icons.emoji_events_outlined, title: 'Rank and awards', onTap: () => context.push('/me/recognition')),
+              if (ref.watch(featureOnProvider(Feature.jobs)))
+                BuListRow(key: const Key('open-opportunities'), icon: Icons.work_outline, title: 'Opportunities', onTap: () => context.push('/jobs')),
+              if (ref.watch(featureOnProvider(Feature.jobs)))
+                BuListRow(key: const Key('open-applications'), icon: Icons.description_outlined, title: 'My applications', onTap: () => context.push('/me/applications')),
+              if (ref.watch(featureOnProvider(Feature.jobs)) && actor.isBusiness)
+                BuListRow(key: const Key('open-jobs'), icon: Icons.work_history_outlined, title: 'My jobs', onTap: () => context.push('/me/jobs')),
+              if (ref.watch(featureOnProvider(Feature.membersOnly)))
+                BuListRow(key: const Key('open-members'), icon: Icons.star_border, title: 'Members Only', onTap: () => context.push('/me/members')),
+              BuListRow(key: const Key('open-settings'), icon: Icons.lock_outline, title: 'Privacy and notifications', onTap: () => context.push('/me/settings')),
+              BuListRow(key: const Key('open-blocked'), icon: Icons.block, title: 'Blocked profiles', onTap: () => context.push('/people/blocked')),
+              BuListRow(key: const Key('open-rules'), icon: Icons.rule, title: 'Community rules', onTap: () => context.push('/rules')),
+              if (list.length == 1)
+                BuListRow(key: const Key('open-new-business'), icon: Icons.add_business_outlined, title: 'Create a business profile', onTap: () => context.push('/me/business/new')),
+            ]),
+            if (actor.isBusiness) const Padding(padding: EdgeInsets.only(top: BuSpace.m), child: BusinessToolsCard()),
           ]);
         },
+      ),
+    );
+  }
+}
+
+/// The quick ways in, four to a row.
+class _Tiles extends StatelessWidget {
+  const _Tiles({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final width = (box.maxWidth - 3 * BuSpace.s) / 4;
+        return Wrap(spacing: BuSpace.s, runSpacing: BuSpace.s, children: [for (final c in children) SizedBox(width: width, child: c)]);
+      });
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({super.key, required this.icon, required this.label, required this.onTap, this.badge});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  /// A number of things waiting; null for a tile that never counts anything.
+  final int? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final bu = context.bu;
+    final mark = Icon(icon, color: bu.orangeText);
+    return Semantics(
+      button: true,
+      child: Material(
+        color: bu.panel2,
+        borderRadius: BorderRadius.circular(BuRadius.tile),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(BuRadius.tile),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: BuSpace.m, horizontal: BuSpace.xs),
+            child: Column(children: [
+              if (badge == null) mark else Badge(isLabelVisible: badge! > 0, label: Text('$badge'), child: mark),
+              const SizedBox(height: 6),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: bu.ink))),
+            ]),
+          ),
+        ),
       ),
     );
   }

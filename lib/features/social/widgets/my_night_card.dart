@@ -1,3 +1,5 @@
+import 'package:bottles_up_user/core/ui/bu_kit.dart';
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,21 +21,28 @@ class MyNightCard extends ConsumerWidget {
     final next = nextUp(bookings: bookings, orders: orders, now: now ?? DateTime.now());
     if (next == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
+    final bu = context.bu;
     final isTable = next.kind == NextUpKind.table;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Card(
+      padding: const EdgeInsets.fromLTRB(BuSpace.page, BuSpace.s, BuSpace.page, BuSpace.s),
+      child: BuCard(
         key: const Key('my-night'),
-        child: ListTile(
-          leading: CircleAvatar(backgroundColor: theme.colorScheme.primaryContainer, child: Icon(isTable ? Icons.table_restaurant_outlined : Icons.confirmation_number_outlined)),
-          title: Text('Your next night', style: theme.textTheme.labelMedium),
-          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(next.title, key: const Key('my-night-title'), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-            Text('${formatWhen(next.when)} · ${next.detail}', key: const Key('my-night-detail')),
-          ]),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.push(isTable ? '/bookings/${next.id}' : '/tickets/${next.id}'),
-        ),
+        highlight: true,
+        padding: const EdgeInsets.all(BuSpace.m),
+        onTap: () => context.push(isTable ? '/bookings/${next.id}' : '/tickets/${next.id}'),
+        child: Row(children: [
+          BuIconTile(icon: isTable ? Icons.table_restaurant_outlined : Icons.confirmation_number_outlined, size: 48),
+          const SizedBox(width: BuSpace.m),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Your next night', style: theme.textTheme.labelMedium?.copyWith(color: bu.orangeText, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(next.title, key: const Key('my-night-title'), style: theme.textTheme.titleMedium),
+              Text('${formatWhen(next.when)} · ${next.detail}', key: const Key('my-night-detail'), style: theme.textTheme.bodySmall),
+            ]),
+          ),
+          Icon(Icons.chevron_right, color: bu.muted),
+        ]),
       ),
     );
   }
