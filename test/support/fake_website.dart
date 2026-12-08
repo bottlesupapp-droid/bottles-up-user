@@ -58,6 +58,9 @@ typedef FunctionHandler = ({int status, Object? body}) Function(Map<String, dyna
 /// what comes back. Tables answer with the rows a test put in them; the filters are NOT applied (a test checks the request carried them).
 class FakeWebsite {
   final Map<String, List<Map<String, dynamic>>> tables = {};
+
+  /// Columns this pretend database does not have yet: a read that names one is refused, as the real one refuses it.
+  final Map<String, Set<String>> missingColumns = {};
   final Map<String, FunctionHandler> functions = {};
 
   /// Database functions the app calls with `rpc` (`/rest/v1/rpc/<name>`).
@@ -220,6 +223,8 @@ class FakeWebsite {
       final custom = tableErrors['${request.method} $table'];
       if (custom != null) return _json(request, custom.status, custom.body);
       if (failAllWith != null || failTables.contains(table)) return _json(request, failAllWith ?? 500, {'message': 'failed'});
+      final select = request.url.queryParameters['select'] ?? '';
+      if ((missingColumns[table] ?? const <String>{}).any((c) => RegExp('\\b$c\\b').hasMatch(select))) return _json(request, 400, {'code': '42703', 'message': 'column does not exist'});
       return _json(request, 200, tables[table] ?? const []);
     }
     if (segments.length >= 3 && segments[0] == 'functions' && segments[1] == 'v1') {

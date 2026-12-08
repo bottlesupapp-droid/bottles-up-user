@@ -55,7 +55,8 @@ void main() {
   testWidgets('/events/:id opens that event', (tester) async {
     await openAt(tester, '/events/e1');
     expect(find.byType(EventPageScreen), findsOneWidget);
-    expect(site.forTable('site_events').single.query['id'], 'eq.e1');
+    // The event, and its extras: both for this one.
+    expect(site.forTable('site_events').map((r) => r.query['id']), ['eq.e1', 'eq.e1']);
   });
 
   testWidgets('/events/:id/tickets/:tierId opens the purchase for that ticket type', (tester) async {
