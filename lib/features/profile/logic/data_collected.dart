@@ -43,6 +43,7 @@ const List<DataSection> dataCollected = [
   ]),
   DataSection('Your profile', [
     'A username, and if you add them a short bio, your city, links to your pages and up to ten interests. Your profile is public unless you make it private in Privacy settings.',
+    'Only if you turn on "Show me on guest lists": where an event shows who is going, other people with a ticket for it can see your name, username and picture. A private account is shown only to people who follow it. It is off until you turn it on.',
     'If you open a business profile (a DJ, a photographer, an event group), its name, its category and the same details.',
   ]),
   DataSection('Photos and videos', [
