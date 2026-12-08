@@ -4,6 +4,18 @@ import 'social_profile.dart';
 
 enum ConversationKind { direct, group, booking }
 
+/// Who may start a conversation with a person, or add them to a group. The website enforces it; the names are its own.
+enum MessagesFrom {
+  everyone('Everyone', 'People you do not follow go to your requests first.'),
+  following('People I follow', 'Only people you follow can start a conversation or add you to a group.'),
+  nobody('Nobody', 'No one can start a new conversation or add you to a group.');
+
+  const MessagesFrom(this.label, this.hint);
+
+  final String label;
+  final String hint;
+}
+
 /// The last message of a conversation, for its row in the inbox.
 class LastMessage {
   const LastMessage({required this.kind, required this.createdAt, required this.sender, this.body, this.removed = false, this.isMine = false});

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/features.dart';
+import '../../../site/models/inbox.dart';
 import '../../../site/models/social_profile.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../../site/rules/notification_rules.dart';
@@ -47,6 +48,19 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
     }
   }
 
+  Future<void> _setMessagesFrom(SocialProfile actor, MessagesFrom who) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(inboxServiceProvider).setMessagesFrom(actor: actor.id, who: who);
+      ref.invalidate(messagesFromProvider(actor.id));
+      await ref.read(messagesFromProvider(actor.id).future);
+    } catch (e) {
+      if (mounted) _problem(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ActorGate(
@@ -72,6 +86,26 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
             if (ref.watch(featureOnProvider(Feature.membersOnly))) ListTile(key: const Key('goto-members'), leading: const Icon(Icons.star_outline), title: const Text('Members Only list'), subtitle: const Text('Who can see your Members Only posts'), trailing: const Icon(Icons.chevron_right), onTap: () => context.push('/me/members')),
             ListTile(key: const Key('goto-blocked'), leading: const Icon(Icons.block), title: const Text('Blocked profiles'), subtitle: const Text('Blocking someone hides all of their profiles from you, and yours from them.'), trailing: const Icon(Icons.chevron_right), onTap: () => context.push('/people/blocked')),
             ListTile(key: const Key('goto-edit-profile'), leading: const Icon(Icons.edit_outlined), title: const Text('Edit profile'), trailing: const Icon(Icons.chevron_right), onTap: () => context.push('/me/setup')),
+            if (ref.watch(featureOnProvider(Feature.inbox)) && !actor.isBusiness) ...[
+              const Divider(),
+              _Heading('Who can message me', theme),
+              ref.watch(messagesFromProvider(actor.id)).when(
+                    loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+                    error: (e, _) => Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: LoadFailed(message: e is SiteException ? e.message : loadFailedMessage('your message settings'), onRetry: () => ref.invalidate(messagesFromProvider(actor.id)))),
+                    data: (who) => RadioGroup<MessagesFrom>(
+                      groupValue: who,
+                      onChanged: (v) {
+                        if (v != null && v != who && !_busy) _setMessagesFrom(actor, v);
+                      },
+                      child: Column(children: [
+                        for (final c in MessagesFrom.values) RadioListTile<MessagesFrom>(key: Key('messages-from-${c.name}'), value: c, enabled: !_busy, title: Text(c.label), subtitle: Text(c.hint)),
+                      ]),
+                    ),
+                  ),
+              const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 8), child: Text('Conversations you have already accepted carry on.')),
+            ],
             const Divider(),
             _Heading('Notifications for @${actor.handle}', theme),
             prefs.when(
@@ -88,7 +122,7 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
                   ),
               ]),
             ),
-            if (ref.watch(featureOnProvider(Feature.inbox))) const ListTile(key: Key('messages-note'), leading: Icon(Icons.notifications_off_outlined), title: Text('Messages'), subtitle: Text('Mute a single conversation from its details. People you do not follow can only send you a request.')),
+            if (ref.watch(featureOnProvider(Feature.inbox))) const ListTile(key: Key('messages-note'), leading: Icon(Icons.notifications_off_outlined), title: Text('Messages'), subtitle: Text('Mute a single conversation from its details.')),
             const Divider(),
             _Heading('Safety', theme),
             ListTile(key: const Key('goto-rules'), leading: const Icon(Icons.rule), title: const Text('Community rules'), trailing: const Icon(Icons.chevron_right), onTap: () => context.push('/rules')),
