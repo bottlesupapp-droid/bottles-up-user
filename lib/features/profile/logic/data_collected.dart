@@ -16,7 +16,7 @@ const List<DataSection> dataCollected = [
   DataSection('Your tickets and bookings', [
     'The tickets you buy, the tables you book, the bottles you order and what you paid.',
     'The name and e-mail address of each guest you invite: their ticket is sent there.',
-    'The reason you give when you ask a venue for a refund or report a problem with a payment.',
+    'The reason you give when you ask for a refund on a table or a ticket, or report a problem with a payment.',
     'If you ask friends to pay their share of your table, who you asked, how much and whether they paid. If a friend asks you, the host\'s first name, the venue, the night and your share, and your payment.',
   ]),
   DataSection('Hiring professionals', [

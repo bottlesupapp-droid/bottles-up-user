@@ -85,6 +85,29 @@ class TicketOrder {
   bool get hasTicket => isPaid;
 }
 
+/// Where a request to have a ticket's money back stands, as the website says it (`ticket_refund_state`). The website decides who may ask and what happens; the app only shows it.
+class TicketRefund {
+  const TicketRefund({required this.canAsk, this.status, this.note});
+
+  final bool canAsk;
+
+  /// `requested`, `declined` or `refunded` once the person has asked; null before.
+  final String? status;
+
+  /// What BottlesUp wrote with its answer.
+  final String? note;
+}
+
+TicketRefund? parseTicketRefund(Object? json) {
+  if (json is! Map || json['can_ask'] is! bool) return null;
+  final status = _text(json['status']);
+  return TicketRefund(
+    canAsk: json['can_ask'] == true,
+    status: const ['requested', 'declined', 'refunded'].contains(status) ? status : null,
+    note: _text(json['note']),
+  );
+}
+
 /// An order row with its event and tier embedded (`site_events`, `site_ticket_tiers`). Null when it has no id, a known status, or a quantity.
 TicketOrder? parseTicketOrder(Map<String, dynamic> row) {
   final id = _text(row['id']);

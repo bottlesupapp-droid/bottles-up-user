@@ -45,6 +45,26 @@ class MyTicketsService {
     }
   }
 
+  /// Whether the person may ask for this ticket's money back, or where their request stands. Null when the website cannot say (it does not offer requests yet, or could not
+  /// be reached): the ticket page then shows nothing about refunds.
+  Future<TicketRefund?> refundState(String orderId) async {
+    try {
+      return parseTicketRefund(await _db.rpc('ticket_refund_state', params: {'p_order': orderId}));
+    } catch (error) {
+      logProblem('refund state', error);
+      return null;
+    }
+  }
+
+  /// Sends the request to BottlesUp. Nothing is cancelled and no money moves: the team looks at it.
+  Future<void> requestRefund(String orderId, String reason) async {
+    try {
+      await _db.rpc('request_ticket_refund', params: {'p_order': orderId, 'p_reason': reason.trim()});
+    } catch (error) {
+      throw siteExceptionFromRpc(error, generic: 'We could not send your request. Check your connection and try again.');
+    }
+  }
+
   /// Sends the 6-digit entry code for a ticket that stays with its buyer to the e-mail address on the order. Returns where it was sent (partly hidden) and how long it lasts.
   Future<EntryCodeSent> requestEntryCode(String orderId) async {
     try {
