@@ -125,6 +125,30 @@ void main() {
       expect(find.text('Kim Poe'), findsOneWidget);
     });
 
+    testWidgets('someone not on the list is told so, with the way to turn it on', (tester) async {
+      site.rpcs['guest_list_privacy'] = (_) => ok({'show': false});
+      site.rpcs['notification_prefs'] = (_) => ok(<String, bool>{});
+      final router = await openSocial(tester, site, '/events/e1', features: on);
+      expect(find.text("You're not on this list. Turn it on in Privacy."), findsOneWidget);
+      expect(find.text('Other ticket holders may see you here.'), findsNothing);
+      await tester.ensureVisible(find.byKey(const Key('whos-going-privacy')));
+      await tester.tap(find.byKey(const Key('whos-going-privacy')));
+      await tester.pumpAndSettle();
+      expect(path(router), '/me/settings');
+    });
+
+    testWidgets('someone who turned it on is told others may see them', (tester) async {
+      site.rpcs['guest_list_privacy'] = (_) => ok({'show': true});
+      await openSocial(tester, site, '/events/e1', features: on);
+      expect(find.text('Other ticket holders may see you here.'), findsOneWidget);
+    });
+
+    testWidgets('when their setting cannot be read, nothing is claimed either way', (tester) async {
+      await openSocial(tester, site, '/events/e1', features: on);
+      expect(tester.widget<Text>(find.byKey(const Key('whos-going-me'))).data, '');
+      expect(find.byKey(const Key('whos-going-privacy')), findsOneWidget);
+    });
+
     testWidgets('someone with no ticket is not shown it, and the website is not asked', (tester) async {
       site.tables['site_orders'] = [];
       await openSocial(tester, site, '/events/e1', features: on);
@@ -176,7 +200,7 @@ void main() {
     late bool shown;
 
     setUp(() {
-      shown = true;
+      shown = false;
       site.rpcs['notification_prefs'] = (_) => ok(<String, bool>{});
       site.rpcs['guest_list_privacy'] = (_) => ok({'show': shown});
       site.rpcs['guest_list_privacy_set'] = (b) {
@@ -187,13 +211,13 @@ void main() {
 
     bool value(WidgetTester tester) => tester.widget<SwitchListTile>(find.byKey(const Key('guest-lists'))).value;
 
-    testWidgets('is on until the person turns it off', (tester) async {
+    testWidgets('is off until the person turns it on', (tester) async {
       await openSocial(tester, site, '/me/settings', features: on);
-      expect(value(tester), isTrue);
+      expect(value(tester), isFalse);
       await tester.tap(find.byKey(const Key('guest-lists')));
       await tester.pumpAndSettle();
-      expect(site.forRpc('guest_list_privacy_set').single.body, {'p_actor': 'me', 'p_show': false});
-      expect(value(tester), isFalse);
+      expect(site.forRpc('guest_list_privacy_set').single.body, {'p_actor': 'me', 'p_show': true});
+      expect(value(tester), isTrue);
     });
 
     testWidgets('a refusal is shown and the switch stays as it was', (tester) async {
@@ -202,7 +226,7 @@ void main() {
       await tester.tap(find.byKey(const Key('guest-lists')));
       await tester.pumpAndSettle();
       expect(find.text('Choose on or off.'), findsOneWidget);
-      expect(value(tester), isTrue);
+      expect(value(tester), isFalse);
     });
 
     testWidgets('an answer that cannot be read shows no switch to mislead', (tester) async {
