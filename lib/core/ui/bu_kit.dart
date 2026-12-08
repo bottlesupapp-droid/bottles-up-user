@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
 import 'package:ionicons/ionicons.dart';
 
@@ -405,6 +406,24 @@ class BuWordmark extends StatelessWidget {
         excludeFromSemantics: true,
         errorBuilder: (_, __, ___) => Text('BottlesUp', style: Theme.of(context).textTheme.displaySmall?.copyWith(color: context.bu.orange)),
       ),
+    );
+  }
+}
+
+/// The name alone, without the small bottle of [BuWordmark]: for under a bottle that is already there (the launch screen).
+class BuWordmarkText extends StatelessWidget {
+  const BuWordmarkText({super.key, this.height = 36});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return SvgPicture.asset(
+      dark ? 'assets/brand/wordmark_text_dark.svg' : 'assets/brand/wordmark_text_light.svg',
+      height: height,
+      width: height * 115.808 / 27.72,
+      semanticsLabel: 'BottlesUp',
     );
   }
 }
