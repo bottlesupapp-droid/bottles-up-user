@@ -1,4 +1,5 @@
 import 'package:bottles_up_user/core/theme/app_tokens.dart';
+import 'package:bottles_up_user/core/ui/bottle_pop.dart';
 import 'package:bottles_up_user/core/ui/bu_kit.dart';
 import 'package:bottles_up_user/features/auth/models/auth_state.dart';
 import 'package:bottles_up_user/features/auth/providers/auth_provider.dart';
@@ -89,14 +90,35 @@ void main() {
   });
 
   group('splash', () {
-    testWidgets('the wordmark and the loading mark on the backdrop; nothing else', (tester) async {
-      await open(tester, const SplashScreen(), settle: false);
-      expect(find.byType(BuWordmark), findsOneWidget);
-      expect(find.byType(BuBackdrop), findsOneWidget);
-      expect(find.byType(Text), findsNothing);
-      // The splash waits three seconds before it looks at the sign-in state; take it off the screen first so the wait ends quietly.
+    /// The splash waits three seconds before it looks at the sign-in state; take it off the screen first so the wait ends quietly.
+    Future<void> leave(WidgetTester tester) async {
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 4));
+    }
+
+    testWidgets('the bottle over the wordmark and a loading mark on the backdrop; no words', (tester) async {
+      await open(tester, const SplashScreen(), settle: false);
+      expect(find.byType(BottlePop), findsOneWidget);
+      // The name alone: the usual logo has its own small bottle, and one bottle is enough.
+      expect(find.byType(BuWordmarkText), findsOneWidget);
+      expect(find.byType(BuWordmark), findsNothing);
+      expect(find.byType(BuBackdrop), findsOneWidget);
+      expect(find.byType(Text), findsNothing);
+      expect(tester.getBottomLeft(find.byType(BottlePop)).dy, lessThan(tester.getTopLeft(find.byType(BuWordmarkText)).dy));
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byKey(const Key('splash-still-mark')), findsNothing);
+      await leave(tester);
+    });
+
+    testWidgets('with reduce motion on, nothing on it moves', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await open(tester, const SplashScreen(), settle: false);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('splash-still-mark')), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await leave(tester);
     });
   });
 }
