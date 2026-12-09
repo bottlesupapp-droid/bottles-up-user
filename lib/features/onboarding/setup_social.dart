@@ -1,0 +1,139 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../site/models/inbox.dart';
+import '../../site/models/social_profile.dart';
+import '../../site/providers/site_providers.dart';
+import '../../site/read.dart';
+import '../../site/services/event_people_service.dart';
+import '../../site/services/inbox_service.dart';
+import '../../site/services/social_profiles_service.dart';
+import '../../site/site_error.dart';
+
+/// Things people like to go out for, offered as taps on the interests step. The website takes any words (2 to 30 characters, ten at most), so a person can add their own.
+const List<({String value, String label})> setupInterestChoices = [
+  (value: 'afrobeats', label: 'Afrobeats'),
+  (value: 'amapiano', label: 'Amapiano'),
+  (value: 'hip hop', label: 'Hip hop'),
+  (value: 'r&b', label: 'R&B'),
+  (value: 'house', label: 'House'),
+  (value: 'techno', label: 'Techno'),
+  (value: 'dancehall', label: 'Dancehall'),
+  (value: 'latin', label: 'Latin'),
+  (value: 'live music', label: 'Live music'),
+  (value: 'rooftops', label: 'Rooftops'),
+  (value: 'lounges', label: 'Lounges'),
+  (value: 'day parties', label: 'Day parties'),
+  (value: 'brunch', label: 'Brunch'),
+  (value: 'comedy', label: 'Comedy'),
+  (value: 'karaoke', label: 'Karaoke'),
+  (value: 'bottle service', label: 'Bottle service'),
+];
+
+/// The most interests the website keeps (it refuses more).
+const int setupMaxInterests = 10;
+
+/// Said when the website will not make a social profile yet because the account has no username. The walkthrough does not ask for one.
+const String setupNeedsUsername = 'Your social profile needs a username first. Choose one when you set up your profile in Social, or skip this for now.';
+
+/// Said when the account's name or city is missing, the other two things the website wants before it makes a social profile.
+const String setupNeedsNameAndCity = 'Your social profile needs your name and city first. Go back and add your city, or skip this for now.';
+
+/// What the interests and privacy steps start from, and what has been saved since: the person's own social profile (none yet for a new account) and the three settings that belong to
+/// it. The values are the website's own defaults when there is no profile yet.
+class SocialStart {
+  const SocialStart({this.profileId, this.isPrivate = false, this.interests = const [], this.who = MessagesFrom.everyone, this.onGuestLists = false});
+
+  /// The id of the person's own social profile; null while they have none.
+  final String? profileId;
+  final bool isPrivate;
+  final List<String> interests;
+  final MessagesFrom who;
+  final bool onGuestLists;
+
+  SocialStart copyWith({String? profileId, bool? isPrivate, List<String>? interests, MessagesFrom? who, bool? onGuestLists}) => SocialStart(
+        profileId: profileId ?? this.profileId,
+        isPrivate: isPrivate ?? this.isPrivate,
+        interests: interests ?? this.interests,
+        who: who ?? this.who,
+        onGuestLists: onGuestLists ?? this.onGuestLists,
+      );
+}
+
+/// Reads and writes for the two social steps. It uses only what the app already has: the website functions behind "Set up your profile" and Privacy settings, in the same order and
+/// with the same words.
+class SetupSocial {
+  SetupSocial({required SupabaseClient db, required SocialProfilesService profiles, required InboxService inbox, required EventPeopleService people})
+      : _db = db,
+        _profiles = profiles,
+        _inbox = inbox,
+        _people = people;
+
+  final SupabaseClient _db;
+  final SocialProfilesService _profiles;
+  final InboxService _inbox;
+  final EventPeopleService _people;
+
+  /// What the person already has. A failed read is thrown, never guessed: saving over a private account with the default "public" would be worse than saving nothing.
+  /// [messages] says whether "who can message me" is on (it is only read, and only shown, then).
+  Future<SocialStart> load({required bool messages}) async {
+    SocialProfile? own;
+    for (final p in await _profiles.myProfiles()) {
+      if (!p.isBusiness) {
+        own = p;
+        break;
+      }
+    }
+    if (own == null) return const SocialStart();
+    final who = messages ? await _inbox.messagesFrom(own.id) : MessagesFrom.everyone;
+    final show = await _people.shownOnGuestLists(own.id);
+    return SocialStart(profileId: own.id, isPrivate: own.isPrivate, interests: own.interests, who: who, onGuestLists: show);
+  }
+
+  /// Saves privacy and interests on the person's own social profile. For a new profile ([isNew]) the website first wants the account's own details finished (name, username, city),
+  /// which `save_my_profile` does; it is sent what the account already has, bio and links included, so nothing a person wrote is replaced.
+  Future<SocialProfile> save({required bool isNew, required bool isPrivate, required List<String> interests}) async {
+    if (isNew) await _finishDetails();
+    return _profiles.savePersonal(isPrivate: isPrivate, interests: interests);
+  }
+
+  Future<void> setMessagesFrom(String profile, MessagesFrom who) => _inbox.setMessagesFrom(actor: profile, who: who);
+
+  Future<void> setOnGuestLists(String profile, bool show) => _people.setShownOnGuestLists(actor: profile, show: show);
+
+  Future<void> _finishDetails() async {
+    final user = _db.auth.currentUser;
+    if (user == null) throw const SiteException('Sign in first.');
+    final Map<String, dynamic>? row;
+    try {
+      row = await _db.from('profiles').select('name, username, city, bio, social_links').eq('id', user.id).maybeSingle();
+    } catch (error) {
+      logProblem('read the account details for the social profile', error);
+      throw SiteException(loadFailedMessage('your details'));
+    }
+    final username = readText(row?['username']);
+    if (username == null) throw const SiteException(setupNeedsUsername);
+    final name = readText(row?['name']) ?? readText(user.userMetadata?['full_name']) ?? readText(user.userMetadata?['name']);
+    final city = readText(row?['city']);
+    if (name == null || city == null) throw const SiteException(setupNeedsNameAndCity);
+    final stored = row?['social_links'];
+    await _profiles.saveDetails(
+      name: name,
+      username: username,
+      city: city,
+      bio: readText(row?['bio']),
+      links: {
+        if (stored is Map)
+          for (final e in stored.entries)
+            if (e.key is String && readText(e.value) != null) e.key as String: readText(e.value)!,
+      },
+    );
+  }
+}
+
+final setupSocialServiceProvider = Provider<SetupSocial>((ref) => SetupSocial(
+      db: ref.watch(siteClientProvider),
+      profiles: ref.watch(socialProfilesServiceProvider),
+      inbox: ref.watch(inboxServiceProvider),
+      people: ref.watch(eventPeopleServiceProvider),
+    ));
