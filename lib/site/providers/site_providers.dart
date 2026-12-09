@@ -419,6 +419,8 @@ final siteContactProvider = FutureProvider.autoDispose<SiteContact>((ref) => ref
 
 final myTicketOrdersProvider = FutureProvider.autoDispose<List<TicketOrder>>((ref) => ref.watch(myTicketsServiceProvider).orders());
 
+final ticketRefundProvider = FutureProvider.autoDispose.family<TicketRefund?, String>((ref, orderId) => ref.watch(myTicketsServiceProvider).refundState(orderId));
+
 /// Who is buying: the account's own name, e-mail address and phone, to put on the order. The e-mail is the signed-in account's verified address, because the database shows a person
 /// only the orders made with that address.
 class Account {

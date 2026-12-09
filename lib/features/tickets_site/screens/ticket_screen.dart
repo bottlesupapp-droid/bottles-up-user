@@ -11,6 +11,7 @@ import '../../../site/site_config.dart';
 import '../../../site/site_error.dart';
 import '../../../site/when.dart';
 import '../widgets/ticket_qr.dart';
+import '../widgets/ticket_refund_section.dart';
 
 /// One ticket: the QR code to show at the door, what it is for, and, for a ticket that stays with its buyer, a way to get the 6-digit code the door asks for.
 class TicketScreen extends ConsumerStatefulWidget {
@@ -130,6 +131,7 @@ class _TicketScreenState extends ConsumerState<TicketScreen> {
             ),
           ),
         ),
+        TicketRefundSection(order: o),
         if (!o.isRefunded && o.address != null) ...[
           const SizedBox(height: 16),
           Text('Getting there', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),

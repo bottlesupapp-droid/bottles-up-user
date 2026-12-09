@@ -14,7 +14,7 @@ All of it is collected for the app's own function (an account, tickets, bookings
 | `EmailsorTextMessages` | the messages sent in direct, group and booking conversations | Inbox |
 | `OtherUserContent` | captions, comments, reviews, a bio, interests and links on a profile, the reason given when reporting a post, comment, message or person; the few words typed for a caption idea (sent to Anthropic, see below) | Create, comments, reviews, profile, report sheet |
 | `ProductInteraction` | likes, saves, follows, blocks and which stories were seen, stored so the feed, the counts and the "seen" marks work | feed, profiles, stories |
-| `CustomerSupport` | the reason given when asking for a refund or reporting a payment | My Night |
+| `CustomerSupport` | the reason given when asking for a refund or reporting a payment | My Night, a ticket |
 | `PurchaseHistory` | tickets bought, tables booked, bottles ordered, amounts paid; shares of a friend's table asked of the person or paid by them, and who a host asked; jobs asked of professionals, their quotes, the bookings made and what was paid | buying, booking, splitting a bill, hiring a professional |
 | `OtherDataTypes` | an optional age | Edit profile |
 
