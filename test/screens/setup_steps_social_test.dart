@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:bottles_up_user/core/age/age_signal.dart';
 import 'package:bottles_up_user/core/age/social_age.dart';
 import 'package:bottles_up_user/features/onboarding/screens/setup_steps_screen.dart';
+import 'package:bottles_up_user/features/profile/logic/data_collected.dart';
 import 'package:bottles_up_user/features/onboarding/setup_social.dart';
 import 'package:bottles_up_user/features/onboarding/setup_steps.dart';
+import 'package:bottles_up_user/features/social/widgets/age_check.dart';
 import 'package:bottles_up_user/site/models/features.dart';
 import 'package:bottles_up_user/site/models/inbox.dart';
 import 'package:bottles_up_user/site/providers/site_providers.dart';
@@ -47,6 +50,31 @@ class _SlowSignal implements AgeSignal {
   }
 }
 
+/// A social helper whose first read of what the person has waits until the test lets it through.
+class _SlowStart extends SetupSocial {
+  _SlowStart({required super.db, required super.profiles, required super.inbox, required super.people});
+
+  final Completer<SocialStart> start = Completer<SocialStart>();
+
+  @override
+  Future<SocialStart> load({required bool messages}) => start.future;
+}
+
+/// A phone that answers each time it is asked, with the next of [answers] (the last one again after that).
+class _Phone implements AgeSignal {
+  _Phone([this.answers = const [AgeAnswer.adult]]);
+
+  final List<AgeAnswer> answers;
+  int asked = 0;
+
+  @override
+  Future<AgeAnswer> ask(int minimumAge) async {
+    final answer = answers[asked < answers.length ? asked : answers.length - 1];
+    asked++;
+    return answer;
+  }
+}
+
 void main() {
   late FakeWebsite site;
   late SetupSteps steps;
@@ -69,6 +97,7 @@ void main() {
     site.tables['profiles'] = [account()];
     site.rpcs['profile_my_profiles'] = (_) => ok(mine);
     site.rpcs['save_my_profile'] = (_) => ok({'id': 'u1'});
+    site.rpcs['handle_available'] = (_) => ok(true);
     site.rpcs['profile_save_personal'] = (b) {
       mine = [profileRow(id: 'me', handle: 'dana.lee', privacy: b['p_privacy'] as String, interests: [for (final i in b['p_interests'] as List) i as String], mine: true)];
       return ok(mine.single);
@@ -125,6 +154,13 @@ void main() {
     await settleCalls(tester);
   }
 
+  /// A new account on a phone that has not been asked: social is on, nothing is remembered, and [phone] answers when the person taps the check.
+  Future<_SlowMemory> openNew(WidgetTester tester, _Phone phone, {Map<String, bool> features = on}) async {
+    final memory = _SlowMemory()..answer.complete(false);
+    await open(tester, features: features, adult: false, overrides: [ageMemoryProvider.overrideWithValue(memory), ageSignalProvider.overrideWithValue(phone)]);
+    return memory;
+  }
+
   Future<void> tap(WidgetTester tester, String key) async {
     await tester.ensureVisible(find.byKey(Key(key)));
     await tester.tap(find.byKey(Key(key)));
@@ -147,6 +183,8 @@ void main() {
           if (const {'save_my_profile', 'profile_save_personal', 'dm_privacy_set', 'guest_list_privacy_set'}.contains(r.name)) r.name,
       ];
 
+  const ageTitle = 'Want to use social?';
+  const usernameTitle = 'Choose a username';
   const interestsTitle = 'What are you into?';
   const privacyTitle = 'Who can see you?';
   const doneTitle = "You're all set";
@@ -165,8 +203,9 @@ void main() {
   }
 
   group('with the social side closed the walkthrough is the one it always was', () {
-    testWidgets('switched off: photo, city, done, and nothing about social is asked for', (tester) async {
-      await open(tester, features: const {'social': false, 'inbox': true});
+    testWidgets('switched off: photo, city, done, and nothing about social is asked for, not even the phone\'s age', (tester) async {
+      final phone = _Phone();
+      await open(tester, features: const {'social': false, 'inbox': true}, adult: false, overrides: [ageSignalProvider.overrideWithValue(phone)]);
       expect(progress(tester), '1 of 3');
       await tap(tester, 'setup-next');
       expect(progress(tester), '2 of 3');
@@ -174,28 +213,22 @@ void main() {
       await tap(tester, 'setup-next');
       expect(title(tester), doneTitle);
       expect(progress(tester), '3 of 3');
+      expect(find.byKey(const Key('age-card')), findsNothing);
+      expect(phone.asked, 0);
       expect(site.forRpc('profile_my_profiles'), isEmpty);
       expect(socialWrites(), isEmpty);
     });
 
-    testWidgets('switched on, but the phone has not said they are 18 or over: still photo, city, done', (tester) async {
-      await open(tester, adult: false);
-      expect(progress(tester), '1 of 3');
-      await tap(tester, 'setup-next');
-      await tap(tester, 'setup-next');
-      expect(title(tester), doneTitle);
-      expect(progress(tester), '3 of 3');
-      expect(site.forRpc('profile_my_profiles'), isEmpty);
-    });
-
-    testWidgets('the switches cannot be read: photo, city, done', (tester) async {
+    testWidgets('the switches cannot be read: photo, city, done, and no age question', (tester) async {
       site.rpcs['site_features'] = (_) => raised('nope');
-      await open(tester);
+      final phone = _Phone();
+      await open(tester, adult: false, overrides: [ageSignalProvider.overrideWithValue(phone)]);
       expect(progress(tester), '1 of 3');
       await tap(tester, 'setup-next');
       await tap(tester, 'setup-next');
       expect(title(tester), doneTitle);
       expect(progress(tester), '3 of 3');
+      expect(phone.asked, 0);
     });
   });
 
@@ -393,10 +426,10 @@ void main() {
       expect(find.byKey(const Key('setup-step-problem')), findsNothing);
     });
 
-    testWidgets('an account with no username is told what to do, and nothing is sent', (tester) async {
-      site.tables['profiles'] = [account(username: null)];
+    testWidgets('a username that has gone missing since the steps began is told plainly, and nothing is sent', (tester) async {
       await open(tester);
       await toInterests(tester);
+      site.tables['profiles'] = [account(username: null)];
       await tap(tester, 'setup-interest-house');
       await tap(tester, 'setup-next');
       expect(textOf(tester, 'setup-step-problem'), setupNeedsUsername);
@@ -626,6 +659,7 @@ void main() {
       memory.answer.complete(true);
       await tester.pump();
       await tester.pump();
+      await settleCalls(tester);
       expect(title(tester), interestsTitle);
       expect(progress(tester), '3 of 5');
       signal.answer.complete(AgeAnswer.adult);
@@ -633,17 +667,19 @@ void main() {
       expect(title(tester), interestsTitle, reason: 'the phone agreeing again changes nothing');
     });
 
-    testWidgets('when the age answer is no, the walkthrough goes straight to the end, and no step was ever shown', (tester) async {
+    testWidgets('when nothing is remembered (a new account), the age check follows the city, and no social step was ever shown', (tester) async {
       final memory = _SlowMemory();
-      await open(tester, adult: false, overrides: [ageMemoryProvider.overrideWithValue(memory), ageSignalProvider.overrideWithValue(_SlowSignal())]);
+      final phone = _Phone();
+      await open(tester, adult: false, overrides: [ageMemoryProvider.overrideWithValue(memory), ageSignalProvider.overrideWithValue(phone)]);
       await tap(tester, 'setup-next');
       await tap(tester, 'setup-next');
       expect(find.text('One moment...'), findsOneWidget);
       memory.answer.complete(false);
       await tester.pump();
       await tester.pump();
-      expect(title(tester), doneTitle);
-      expect(progress(tester), '3 of 3');
+      expect(title(tester), ageTitle);
+      expect(progress(tester), 'Step 3');
+      expect(phone.asked, 0, reason: 'the phone is asked when the person taps, not before');
       expect(site.forRpc('profile_my_profiles'), isEmpty);
     });
 
@@ -654,6 +690,7 @@ void main() {
       memory.answer.complete(true);
       await tester.pump();
       await tester.pump();
+      await settleCalls(tester);
       expect(progress(tester), '1 of 5');
       await tap(tester, 'setup-next');
       await tap(tester, 'setup-next');
@@ -670,6 +707,7 @@ void main() {
       switches.complete(const SiteFeatures({'social', 'inbox'}));
       await tester.pump();
       await tester.pump();
+      await settleCalls(tester);
       expect(title(tester), interestsTitle);
       expect(progress(tester), '3 of 5');
     });
@@ -685,6 +723,7 @@ void main() {
       memory.answer.complete(true);
       await tester.pump();
       await tester.pump();
+      await settleCalls(tester);
       expect(title(tester), 'Add a photo');
       expect(progress(tester), '1 of 5');
     });
@@ -721,8 +760,380 @@ void main() {
       expect(progress(tester), '3 of 3');
       expect(socialWrites(), isEmpty);
       expect(memory.remembered, [false]);
+      expect(find.byKey(const Key('age-card')), findsNothing, reason: 'a "no" from the phone is not asked about again in the walkthrough');
       await tap(tester, 'setup-back');
       expect(title(tester), 'Where do you go out?');
+    });
+  });
+
+  group('the age check in the walkthrough', () {
+    /// To the age step of a new account.
+    Future<void> toAge(WidgetTester tester) async {
+      await tap(tester, 'setup-next');
+      await tap(tester, 'setup-next');
+      expect(title(tester), ageTitle);
+    }
+
+    testWidgets('a new account is offered it after the city; the phone is asked only when they tap, and there is no date of birth to type', (tester) async {
+      final phone = _Phone();
+      await openNew(tester, phone);
+      expect(progress(tester), 'Step 1');
+      await toAge(tester);
+      expect(progress(tester), 'Step 3', reason: 'what follows depends on the answer, so no count yet');
+      expect(find.byType(AgeCheckCard), findsOneWidget);
+      expect(find.text('Social is for 18 and over'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byKey(const Key('setup-next')), findsNothing, reason: 'Skip is the way on until there is an answer');
+      expect(phone.asked, 0);
+      expect(socialWrites(), isEmpty);
+    });
+
+    testWidgets('a yes opens interests and privacy; only the yes is kept, on the phone, and nothing about it goes to BottlesUp', (tester) async {
+      final phone = _Phone([AgeAnswer.adult]);
+      final memory = await openNew(tester, phone);
+      await toAge(tester);
+      await tap(tester, 'age-check');
+      expect(phone.asked, 1);
+      expect(title(tester), interestsTitle);
+      expect(progress(tester), '3 of 5');
+      expect(memory.remembered, [true]);
+      expect(find.byKey(const Key('age-card')), findsNothing);
+      // The website was asked for the switches and for the person's profile, and told nothing.
+      expect(site.accountUpdates, isEmpty);
+      expect(site.functionRequests, isEmpty);
+      expect([for (final r in site.tableRequests) r.method], everyElement('GET'));
+      expect({for (final r in site.rpcRequests) r.name}, {'site_features', 'profile_my_profiles'});
+      // And the rest of the walkthrough is the five steps.
+      await tap(tester, 'setup-skip');
+      expect(title(tester), privacyTitle);
+      expect(progress(tester), '4 of 5');
+    });
+
+    for (final answer in [AgeAnswer.underage, AgeAnswer.notShared, AgeAnswer.unavailable, AgeAnswer.failed]) {
+      testWidgets('an answer of $answer leaves the social side closed, says why in the check\'s own words, and the person finishes setup', (tester) async {
+        final phone = _Phone([answer]);
+        final memory = await openNew(tester, phone);
+        await toAge(tester);
+        await tap(tester, 'age-check');
+        expect(textOf(tester, 'age-answer'), ageAnswerMessage(answer));
+        expect(title(tester), ageTitle);
+        expect(memory.remembered, isNot(contains(true)));
+        expect(site.forRpc('profile_my_profiles'), isEmpty);
+
+        await tap(tester, 'setup-next');
+        expect(title(tester), doneTitle);
+        expect(socialWrites(), isEmpty);
+        await tap(tester, 'setup-finish');
+        expect(find.byKey(const Key('home')), findsOneWidget);
+      });
+    }
+
+    testWidgets('after an answer that failed, the check can be tried again, and a yes then opens the social steps', (tester) async {
+      final phone = _Phone([AgeAnswer.failed, AgeAnswer.adult]);
+      await openNew(tester, phone);
+      await toAge(tester);
+      await tap(tester, 'age-check');
+      expect(textOf(tester, 'age-answer'), ageAnswerMessage(AgeAnswer.failed));
+      await tap(tester, 'age-check');
+      expect(phone.asked, 2);
+      expect(title(tester), interestsTitle);
+    });
+
+    testWidgets('it can be skipped: the phone is never asked and the walkthrough ends', (tester) async {
+      final phone = _Phone();
+      await openNew(tester, phone);
+      await toAge(tester);
+      await tap(tester, 'setup-skip');
+      expect(title(tester), doneTitle);
+      expect(phone.asked, 0);
+      expect(find.byKey(const Key('age-card')), findsNothing);
+      await tap(tester, 'setup-back');
+      expect(title(tester), ageTitle);
+      await tap(tester, 'setup-back');
+      expect(title(tester), 'Where do you go out?');
+      expect(socialWrites(), isEmpty);
+    });
+
+    testWidgets('the phone\'s own back button leaves it too', (tester) async {
+      await openNew(tester, _Phone());
+      await toAge(tester);
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pump();
+      expect(title(tester), 'Where do you go out?');
+    });
+
+    testWidgets('if the switches change under the person while they are on it (social turned off), nothing is added or taken away, and no social profile is read', (tester) async {
+      await openNew(tester, _Phone());
+      await toAge(tester);
+      site.rpcs['site_features'] = (_) => ok(const {'social': false, 'inbox': true});
+      ProviderScope.containerOf(tester.element(find.byType(SetupStepsScreen))).invalidate(featuresProvider);
+      await tester.pump();
+      await settleCalls(tester);
+      expect(title(tester), ageTitle);
+      expect(progress(tester), 'Step 3');
+      expect(site.forRpc('profile_my_profiles'), isEmpty);
+      await tap(tester, 'setup-skip');
+      expect(title(tester), doneTitle);
+      expect(socialWrites(), isEmpty);
+    });
+
+    testWidgets('someone the phone already confirmed (remembered) is not asked again', (tester) async {
+      final phone = _Phone();
+      final memory = _SlowMemory()..answer.complete(true);
+      await open(tester, adult: false, overrides: [ageMemoryProvider.overrideWithValue(memory), ageSignalProvider.overrideWithValue(phone)]);
+      expect(progress(tester), '1 of 5');
+      await toInterests(tester);
+      expect(find.byKey(const Key('age-card')), findsNothing);
+    });
+
+    testWidgets('the real check: only a yes is written to the phone\'s storage, and nothing else is kept', (tester) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      var said = 'underage';
+      messenger.setMockMethodCallHandler(AgeSignal.channel, (call) async => said);
+      addTearDown(() => messenger.setMockMethodCallHandler(AgeSignal.channel, null));
+      await open(tester, adult: false);
+      await toAge(tester);
+      await tap(tester, 'age-check');
+      expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
+      said = 'adult';
+      await tap(tester, 'age-check');
+      expect((await SharedPreferences.getInstance()).getKeys(), {'social_age_ok_u1'});
+      expect(title(tester), interestsTitle);
+    });
+
+    test('the written list and the app\'s own list both say it is asked in the new-account steps', () {
+      final says = dataCollected.firstWhere((s) => s.title == 'On your phone').lines.join(' ');
+      expect(says, allOf(contains('setting up a new account'), contains('Only a "yes" is remembered'), contains('not sent to BottlesUp')));
+      expect(File('docs/DATA_COLLECTED_USER_APP.md').readAsStringSync(), allOf(contains('new account'), contains('only when the person taps')));
+    });
+  });
+
+  group('the username', () {
+    setUp(() => site.tables['profiles'] = [account(username: null)]);
+
+    Future<void> toUsername(WidgetTester tester) async {
+      await tap(tester, 'setup-next');
+      await tap(tester, 'setup-next');
+      expect(title(tester), usernameTitle);
+    }
+
+    Future<void> typeName(WidgetTester tester, String text) async {
+      await tester.enterText(find.byKey(const Key('setup-username')), text);
+      await tester.pump();
+    }
+
+    testWidgets('an account with none is asked for one after the city, and the count includes the step', (tester) async {
+      await open(tester);
+      expect(progress(tester), '1 of 6');
+      await toUsername(tester);
+      expect(progress(tester), '3 of 6');
+      expect(find.byKey(const Key('setup-username')), findsOneWidget);
+      expect(socialWrites(), isEmpty);
+    });
+
+    testWidgets('it is asked after the age check, when the phone says yes', (tester) async {
+      await openNew(tester, _Phone());
+      await tap(tester, 'setup-next');
+      await tap(tester, 'setup-next');
+      await tap(tester, 'age-check');
+      expect(title(tester), usernameTitle);
+      expect(progress(tester), '3 of 6');
+    });
+
+    testWidgets('on the social-off path nobody is asked for a username', (tester) async {
+      await open(tester, features: const {'social': false});
+      await tap(tester, 'setup-next');
+      await tap(tester, 'setup-next');
+      expect(title(tester), doneTitle);
+      expect(progress(tester), '3 of 3');
+      expect(find.byKey(const Key('setup-username')), findsNothing);
+    });
+
+    testWidgets('an account that has one is not asked, and its own is never read as missing because of a social profile', (tester) async {
+      site.tables['profiles'] = [account(username: null)];
+      mine = [profileRow(id: 'me', handle: 'dana.lee', mine: true)];
+      await open(tester);
+      expect(progress(tester), '1 of 5');
+      await toInterests(tester);
+    });
+
+    testWidgets('the rules are the ones in "Set up your profile": what is wrong is said, and nothing is sent', (tester) async {
+      await open(tester);
+      await toUsername(tester);
+      await tap(tester, 'setup-next');
+      expect(textOf(tester, 'setup-step-problem'), 'Choose a username.');
+      for (final (typed, said) in [
+        ('ab', 'A username needs at least 3 characters.'),
+        ('bad name', 'Use only letters, numbers, dots and underscores.'),
+        ('admin', 'That username is not available.'),
+      ]) {
+        await typeName(tester, typed);
+        await tap(tester, 'setup-next');
+        expect(textOf(tester, 'setup-step-problem'), said, reason: typed);
+      }
+      expect(site.forRpc('save_my_profile'), isEmpty);
+      expect(title(tester), usernameTitle);
+    });
+
+    testWidgets('whether a name is free is checked with the website as it is typed, like in "Set up your profile"', (tester) async {
+      site.rpcs['handle_available'] = (b) => ok(b['p_handle'] == 'free.name');
+      await open(tester);
+      await toUsername(tester);
+      await typeName(tester, 'taken.name');
+      await tester.pump(const Duration(milliseconds: 500));
+      await settleCalls(tester);
+      expect(find.text('That username is not available.'), findsOneWidget);
+      await typeName(tester, 'free.name');
+      await tester.pump(const Duration(milliseconds: 500));
+      await settleCalls(tester);
+      expect(find.text('Available'), findsOneWidget);
+      expect([for (final r in site.forRpc('handle_available')) r.body['p_handle']], ['taken.name', 'free.name']);
+    });
+
+    testWidgets('saving gives the account the username with its other details kept, and goes on to interests', (tester) async {
+      site.tables['profiles'] = [account(username: null, bio: 'Nights out, done right.', links: {'instagram': 'dana'})];
+      await open(tester);
+      await toUsername(tester);
+      await typeName(tester, '  Dana.Lee ');
+      await tap(tester, 'setup-next');
+      expect(bodies('save_my_profile').single, {
+        'p_name': 'Dana Lee',
+        'p_username': 'dana.lee',
+        'p_city': 'Toronto',
+        'p_bio': 'Nights out, done right.',
+        'p_social': {'instagram': 'dana'},
+      });
+      expect(title(tester), interestsTitle);
+      expect(find.byKey(const Key('setup-step-problem')), findsNothing);
+      expect(site.forRpc('profile_save_personal'), isEmpty, reason: 'no social profile is made by choosing a username');
+    });
+
+    testWidgets('interests and privacy then do not send the details a second time', (tester) async {
+      await open(tester);
+      await toUsername(tester);
+      await typeName(tester, 'dana.lee');
+      await tap(tester, 'setup-next');
+      await tap(tester, 'setup-interest-house');
+      await tap(tester, 'setup-next');
+      await tap(tester, 'setup-private');
+      await tap(tester, 'setup-next');
+      expect(socialWrites(), ['save_my_profile', 'profile_save_personal', 'profile_save_personal']);
+    });
+
+    testWidgets('a username the account got in the meantime is never replaced', (tester) async {
+      await open(tester);
+      await toUsername(tester);
+      site.tables['profiles'] = [account(username: 'already.there')];
+      await typeName(tester, 'new.name');
+      await tap(tester, 'setup-next');
+      expect(site.forRpc('save_my_profile').single.body['p_username'], 'already.there');
+    });
+
+    testWidgets('a refusal is shown in the website\'s words, the person stays, and Skip still goes on', (tester) async {
+      site.rpcs['save_my_profile'] = (_) => raised('username is not available');
+      await open(tester);
+      await toUsername(tester);
+      await typeName(tester, 'taken.name');
+      await tap(tester, 'setup-next');
+      expect(textOf(tester, 'setup-step-problem'), 'Username is not available.');
+      expect(title(tester), usernameTitle);
+      expect(tester.widget<FilledButton>(find.byKey(const Key('setup-next'))).onPressed, isNotNull);
+      await tap(tester, 'setup-skip');
+      expect(title(tester), doneTitle);
+      expect(find.byKey(const Key('setup-step-problem')), findsNothing);
+    });
+
+    testWidgets('a failure to save says so in plain words', (tester) async {
+      site.rpcs['save_my_profile'] = (_) => (status: 500, body: {'message': 'boom'});
+      await open(tester);
+      await toUsername(tester);
+      await typeName(tester, 'dana.lee');
+      await tap(tester, 'setup-next');
+      expect(textOf(tester, 'setup-step-problem'), 'We could not save your details. Check your connection and try again.');
+      expect(title(tester), usernameTitle);
+    });
+
+    testWidgets('an account with no city is told to go back and add one', (tester) async {
+      site.tables['profiles'] = [account(username: null, city: null)];
+      await open(tester);
+      await toUsername(tester);
+      await typeName(tester, 'dana.lee');
+      await tap(tester, 'setup-next');
+      expect(textOf(tester, 'setup-step-problem'), setupNeedsNameAndCity);
+      expect(site.forRpc('save_my_profile'), isEmpty);
+    });
+
+    testWidgets('skipping it quietly leaves out interests and privacy, which need one, and Back brings it back', (tester) async {
+      await open(tester);
+      await toUsername(tester);
+      await tap(tester, 'setup-skip');
+      expect(title(tester), doneTitle);
+      expect(progress(tester), '4 of 4');
+      expect(find.byKey(const Key('setup-step-problem')), findsNothing);
+      expect(socialWrites(), isEmpty);
+      await tap(tester, 'setup-back');
+      expect(title(tester), usernameTitle);
+      await typeName(tester, 'dana.lee');
+      await tap(tester, 'setup-next');
+      expect(title(tester), interestsTitle);
+      expect(progress(tester), '4 of 6');
+      await tap(tester, 'setup-skip');
+      await tap(tester, 'setup-skip');
+      expect(title(tester), doneTitle);
+      expect(progress(tester), '6 of 6');
+    });
+
+    testWidgets('Skip on the username step with a name typed saves nothing', (tester) async {
+      await open(tester);
+      await toUsername(tester);
+      await typeName(tester, 'dana.lee');
+      await tap(tester, 'setup-skip');
+      expect(socialWrites(), isEmpty);
+    });
+
+    testWidgets('while the account is still being read, Continue on the city waits, and then the step is the right one', (tester) async {
+      late _SlowStart slow;
+      await open(tester, overrides: [
+        setupSocialServiceProvider.overrideWith((ref) => slow = _SlowStart(
+              db: ref.watch(siteClientProvider),
+              profiles: ref.watch(socialProfilesServiceProvider),
+              inbox: ref.watch(inboxServiceProvider),
+              people: ref.watch(eventPeopleServiceProvider),
+            )),
+      ]);
+      expect(progress(tester), 'Step 1');
+      await tap(tester, 'setup-next');
+      await tap(tester, 'setup-next');
+      expect(find.text('One moment...'), findsOneWidget);
+      expect(title(tester), 'Where do you go out?');
+      slow.start.complete(const SocialStart(hasUsername: false));
+      await tester.pump();
+      await tester.pump();
+      expect(title(tester), usernameTitle);
+      expect(progress(tester), '3 of 6');
+    });
+
+    testWidgets('the account cannot be read: the person is told, can try again, and can skip', (tester) async {
+      site.tableErrors['GET profiles'] = (status: 500, body: {'message': 'failed'});
+      await open(tester);
+      await tap(tester, 'setup-next');
+      await tap(tester, 'setup-next');
+      expect(title(tester), interestsTitle);
+      expect(textOf(tester, 'setup-step-problem'), 'We could not load your details. Check your connection and try again.');
+      expect(find.byKey(const Key('setup-social-retry')), findsOneWidget);
+      site.tableErrors.remove('GET profiles');
+      await tap(tester, 'setup-social-retry');
+      expect(title(tester), usernameTitle, reason: 'with no username it is asked for before anything is picked');
+    });
+
+    testWidgets('both looks, with large text', (tester) async {
+      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        await open(tester, theme: AppTheme.lightTheme, darkTheme: AppTheme.darkTheme, themeMode: mode, textScale: 1.6);
+        await toUsername(tester);
+        expect(tester.takeException(), isNull, reason: '$mode');
+        await tester.pumpWidget(const SizedBox());
+        site.rpcs.remove('site_features');
+      }
     });
   });
 
@@ -748,7 +1159,7 @@ void main() {
     }
   });
 
-  group('whether the steps are shown', () {
+  group('what the walkthrough is made of', () {
     ProviderContainer make(Future<SiteFeatures> features, {SocialAgeState? age}) {
       final c = ProviderContainer(overrides: [
         featuresProvider.overrideWith((ref) => features),
@@ -761,7 +1172,7 @@ void main() {
       return c;
     }
 
-    Future<bool?> plan(Future<SiteFeatures> features, {SocialAgeState? age, bool wait = true}) async {
+    Future<SetupPlan> plan(Future<SiteFeatures> features, {SocialAgeState? age, bool wait = true}) async {
       final c = make(features, age: age);
       if (wait) {
         try {
@@ -770,29 +1181,29 @@ void main() {
           // an error is one of the answers
         }
       }
-      return c.read(setupWithSocialProvider);
+      return c.read(setupPlanProvider);
     }
 
     const switchedOn = SiteFeatures({Feature.social});
 
     test('unknown while the switches are being read', () async {
-      expect(await plan(Completer<SiteFeatures>().future, wait: false), isNull);
+      expect(await plan(Completer<SiteFeatures>().future, wait: false), SetupPlan.unknown);
     });
 
-    test('no while social is off, or the switches could not be read, and the age check is never started', () async {
-      expect(await plan(Future.value(const SiteFeatures.allOff())), isFalse);
-      expect(await plan(Future<SiteFeatures>.error(StateError('down'))), isFalse);
+    test('plain while social is off, or the switches could not be read, and the age check is never started', () async {
+      expect(await plan(Future.value(const SiteFeatures.allOff())), SetupPlan.plain);
+      expect(await plan(Future<SiteFeatures>.error(StateError('down'))), SetupPlan.plain);
     });
 
     test('unknown while the remembered age answer is read, or the phone is being asked', () async {
-      expect(await plan(Future.value(switchedOn), age: const SocialAgeState(restoring: true)), isNull);
-      expect(await plan(Future.value(switchedOn), age: const SocialAgeState(asking: true)), isNull);
+      expect(await plan(Future.value(switchedOn), age: const SocialAgeState(restoring: true)), SetupPlan.unknown);
+      expect(await plan(Future.value(switchedOn), age: const SocialAgeState(asking: true)), SetupPlan.unknown);
     });
 
-    test('yes once the phone has said 18 or over, no when it has not', () async {
-      expect(await plan(Future.value(switchedOn), age: const SocialAgeState(confirmed: true)), isTrue);
-      expect(await plan(Future.value(switchedOn), age: const SocialAgeState()), isFalse);
-      expect(await plan(Future.value(switchedOn), age: const SocialAgeState(answer: AgeAnswer.underage)), isFalse);
+    test('social once the phone has said 18 or over; until then the age check is offered, after any other answer too', () async {
+      expect(await plan(Future.value(switchedOn), age: const SocialAgeState(confirmed: true)), SetupPlan.social);
+      expect(await plan(Future.value(switchedOn), age: const SocialAgeState()), SetupPlan.askAge);
+      expect(await plan(Future.value(switchedOn), age: const SocialAgeState(answer: AgeAnswer.underage)), SetupPlan.askAge);
     });
   });
 }

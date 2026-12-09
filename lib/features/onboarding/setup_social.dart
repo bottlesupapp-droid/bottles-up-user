@@ -33,8 +33,8 @@ const List<({String value, String label})> setupInterestChoices = [
 /// The most interests the website keeps (it refuses more).
 const int setupMaxInterests = 10;
 
-/// Said when the website will not make a social profile yet because the account has no username. The walkthrough does not ask for one.
-const String setupNeedsUsername = 'Your social profile needs a username first. Choose one when you set up your profile in Social, or skip this for now.';
+/// Said when the website will not make a social profile yet because the account has no username. The walkthrough asks for one first, so this is only seen if it went missing.
+const String setupNeedsUsername = 'Your social profile needs a username first. Go back and choose one, or skip this for now.';
 
 /// Said when the account's name or city is missing, the other two things the website wants before it makes a social profile.
 const String setupNeedsNameAndCity = 'Your social profile needs your name and city first. Go back and add your city, or skip this for now.';
@@ -42,17 +42,25 @@ const String setupNeedsNameAndCity = 'Your social profile needs your name and ci
 /// What the interests and privacy steps start from, and what has been saved since: the person's own social profile (none yet for a new account) and the three settings that belong to
 /// it. The values are the website's own defaults when there is no profile yet.
 class SocialStart {
-  const SocialStart({this.profileId, this.isPrivate = false, this.interests = const [], this.who = MessagesFrom.everyone, this.onGuestLists = false});
+  const SocialStart({this.profileId, this.hasUsername = true, this.detailsDone = false, this.isPrivate = false, this.interests = const [], this.who = MessagesFrom.everyone, this.onGuestLists = false});
 
   /// The id of the person's own social profile; null while they have none.
   final String? profileId;
+
+  /// Whether the account has a username (the website will not make a social profile without one).
+  final bool hasUsername;
+
+  /// The account's own details have been finished in this walkthrough (`save_my_profile`), so a new social profile does not need them sent again.
+  final bool detailsDone;
   final bool isPrivate;
   final List<String> interests;
   final MessagesFrom who;
   final bool onGuestLists;
 
-  SocialStart copyWith({String? profileId, bool? isPrivate, List<String>? interests, MessagesFrom? who, bool? onGuestLists}) => SocialStart(
+  SocialStart copyWith({String? profileId, bool? hasUsername, bool? detailsDone, bool? isPrivate, List<String>? interests, MessagesFrom? who, bool? onGuestLists}) => SocialStart(
         profileId: profileId ?? this.profileId,
+        hasUsername: hasUsername ?? this.hasUsername,
+        detailsDone: detailsDone ?? this.detailsDone,
         isPrivate: isPrivate ?? this.isPrivate,
         interests: interests ?? this.interests,
         who: who ?? this.who,
@@ -84,16 +92,33 @@ class SetupSocial {
         break;
       }
     }
-    if (own == null) return const SocialStart();
+    if (own == null) return SocialStart(hasUsername: await _hasUsername());
     final who = messages ? await _inbox.messagesFrom(own.id) : MessagesFrom.everyone;
     final show = await _people.shownOnGuestLists(own.id);
     return SocialStart(profileId: own.id, isPrivate: own.isPrivate, interests: own.interests, who: who, onGuestLists: show);
   }
 
+  /// Whether the account has a username yet. A failed read is thrown: asking someone for one they already have would be worse than waiting.
+  Future<bool> _hasUsername() async {
+    final user = _db.auth.currentUser;
+    if (user == null) throw const SiteException('Sign in first.');
+    try {
+      final row = await _db.from('profiles').select('username').eq('id', user.id).maybeSingle();
+      return readText(row?['username']) != null;
+    } catch (error) {
+      logProblem('read the username for setup', error);
+      throw SiteException(loadFailedMessage('your details'));
+    }
+  }
+
+  /// Gives the account the username [typed], through `save_my_profile` as "Set up your profile" does (the website checks it is free and says so in its own words if it is not). That
+  /// also finishes the details a social profile needs. A username the account already has is never replaced from here.
+  Future<void> saveUsername(String typed) => _finishDetails(typed: typed);
+
   /// Saves privacy and interests on the person's own social profile. For a new profile ([isNew]) the website first wants the account's own details finished (name, username, city),
-  /// which `save_my_profile` does; it is sent what the account already has, bio and links included, so nothing a person wrote is replaced.
-  Future<SocialProfile> save({required bool isNew, required bool isPrivate, required List<String> interests}) async {
-    if (isNew) await _finishDetails();
+  /// which `save_my_profile` does (unless [detailsDone] says it already has); it is sent what the account already has, bio and links included, so nothing a person wrote is replaced.
+  Future<SocialProfile> save({required bool isNew, bool detailsDone = false, required bool isPrivate, required List<String> interests}) async {
+    if (isNew && !detailsDone) await _finishDetails();
     return _profiles.savePersonal(isPrivate: isPrivate, interests: interests);
   }
 
@@ -101,7 +126,7 @@ class SetupSocial {
 
   Future<void> setOnGuestLists(String profile, bool show) => _people.setShownOnGuestLists(actor: profile, show: show);
 
-  Future<void> _finishDetails() async {
+  Future<void> _finishDetails({String? typed}) async {
     final user = _db.auth.currentUser;
     if (user == null) throw const SiteException('Sign in first.');
     final Map<String, dynamic>? row;
@@ -111,7 +136,7 @@ class SetupSocial {
       logProblem('read the account details for the social profile', error);
       throw SiteException(loadFailedMessage('your details'));
     }
-    final username = readText(row?['username']);
+    final username = readText(row?['username']) ?? readText(typed);
     if (username == null) throw const SiteException(setupNeedsUsername);
     final name = readText(row?['name']) ?? readText(user.userMetadata?['full_name']) ?? readText(user.userMetadata?['name']);
     final city = readText(row?['city']);

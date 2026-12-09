@@ -71,7 +71,7 @@ const List<DataSection> dataCollected = [
   ]),
   DataSection('On your phone', [
     'Your sign-in is kept on your phone so you stay signed in, until you sign out.',
-    'If you open the social side, your phone is asked whether you are 18 or over. Only a "yes" is remembered, on your phone, and it is not sent to BottlesUp. Your birth date is not shared.',
+    'If you open the social side, or tap "Check my age" while setting up a new account, your phone is asked whether you are 18 or over. Only a "yes" is remembered, on your phone, and it is not sent to BottlesUp. Your birth date is not shared.',
   ]),
   DataSection('Deleting it', [
     'Profile > Delete account removes your sign-in, your profiles and everything you posted, wrote, sent or saved, and your pictures and videos. Records of payments already made are kept.',
