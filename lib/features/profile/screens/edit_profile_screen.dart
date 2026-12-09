@@ -5,6 +5,7 @@ import 'package:bottles_up_user/features/profile/widgets/choose_photo.dart';
 import 'package:bottles_up_user/features/profile/widgets/date_of_birth_field.dart';
 import 'package:bottles_up_user/features/profile/widgets/profile_avatar.dart';
 import 'package:bottles_up_user/site/providers/site_providers.dart';
+import 'package:bottles_up_user/site/rules/profile_rules.dart';
 import 'package:bottles_up_user/site/site_error.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
@@ -41,6 +42,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   /// False until the saved profile has been read.
   bool _profileRead = false;
 
+  /// The e-mail the saved profile already has (empty when it has none). It is never replaced from here.
+  String _profileEmail = '';
+
   @override
   void initState() {
     super.initState();
@@ -68,12 +72,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
     // Then load additional data from profiles table
     try {
-      final profileData = await db.from('profiles').select('name, phone_number, date_of_birth, avatar_url, city').eq('id', user.id).maybeSingle();
+      final profileData = await db.from('profiles').select('name, email, phone_number, date_of_birth, avatar_url, city').eq('id', user.id).maybeSingle();
       if (!mounted) return;
       setState(() {
         _profileRead = true;
         if (profileData == null) return;
         _nameController.text = profileData['name'] ?? _nameController.text;
+        _profileEmail = ((profileData['email'] as String?) ?? '').trim();
+        // A phone sign-up has no e-mail on the sign-in: the box shows the one the profile has.
+        if (_emailController.text.trim().isEmpty) _emailController.text = _profileEmail;
         _phoneController.text = profileData['phone_number'] ?? '';
         _cityController.text = profileData['city'] ?? '';
         _dateOfBirth = dateFromIso(profileData['date_of_birth']);
@@ -117,11 +124,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
       final phone = _phoneController.text.trim();
       final city = _cityController.text.trim();
+      // The e-mail on the profile is given once and never replaced from here (its box is locked). The sign-in's is written only when the profile has none: a phone sign-up has no
+      // e-mail on the sign-in, so sending that would blank the one it gave at "Finish your profile" (and a blank is also what two people cannot both have: the e-mail is unique).
+      final signInEmail = (user.email ?? '').trim();
+      final giveEmail = _profileRead && _profileEmail.isEmpty && signInEmail.isNotEmpty;
       // Update profiles table. When the profile could not be read, an empty box does not mean "clear it", so it is left out.
       await db.from('profiles').upsert({
         'id': user.id,
         'name': _nameController.text.trim(),
-        'email': _emailController.text.trim(),
+        if (giveEmail) 'email': signInEmail,
         if (_profileRead || phone.isNotEmpty) 'phone_number': phone.isEmpty ? null : phone,
         if (_profileRead || city.isNotEmpty) 'city': city.isEmpty ? null : city,
         'date_of_birth': dateToIso(_dateOfBirth!),
@@ -250,18 +261,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
             // Form Fields
             TextFormField(
+              key: const Key('edit-name'),
               controller: _nameController,
               decoration: const InputDecoration(
                 labelText: 'Full Name',
                 prefixIcon: Icon(Iconsax.user),
                 border: OutlineInputBorder(),
               ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Please enter your name';
-                }
-                return null;
-              },
+              validator: profileNameProblem,
             ),
             const Gap(16),
 
@@ -273,35 +280,23 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.emailAddress,
-              enabled: false, // Email cannot be changed
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Please enter your email';
-                }
-                if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
-                  return 'Please enter a valid email';
-                }
-                return null;
-              },
+              // Email cannot be changed, so there is nothing to check: a locked box must never stop a save (an address with a "+" in it, or a long ending, did).
+              enabled: false,
             ),
             const Gap(16),
 
             TextFormField(
+              key: const Key('edit-phone'),
               controller: _phoneController,
               decoration: const InputDecoration(
-                labelText: 'Phone Number (Optional)',
+                labelText: 'Phone number',
                 prefixIcon: Icon(Iconsax.call),
                 border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.phone,
-              validator: (value) {
-                if (value != null && value.trim().isNotEmpty) {
-                  if (!RegExp(r'^\+?[\d\s\-\(\)]{10,}$').hasMatch(value)) {
-                    return 'Please enter a valid phone number';
-                  }
-                }
-                return null;
-              },
+              // Needed, and checked as "Finish your profile" checks it, so a number saved here never sends the person back there. Only when the saved profile could not be read is an
+              // empty box left alone: it does not mean "clear it" (see [_saveProfile]).
+              validator: (value) => !_profileRead && (value ?? '').trim().isEmpty ? null : phoneTypedProblem(value),
             ),
             const Gap(16),
 
@@ -344,7 +339,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     const Text(
                       '• Your email cannot be changed here. Contact support if needed.\n'
                       '• Only you can change your picture; anyone with its web address can open it.\n'
-                      '• All information is optional except your name.',
+                      '• Your name, phone number and date of birth are needed. Your city is optional.',
                       style: TextStyle(fontSize: 14),
                     ),
                   ],

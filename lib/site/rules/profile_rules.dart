@@ -34,6 +34,17 @@ const Set<String> reservedHandles = {
   'logout', 'signup', 'search',
 };
 
+/// The longest name `save_my_profile` takes (a test reads the website's SQL). A longer one saved from Edit profile would make "Set up your profile" fail later, in the website's words.
+const int maxProfileNameLength = 100;
+
+/// What is wrong with a name as typed, or null when it is fine. Counted in characters, as the database counts.
+String? profileNameProblem(String? typed) {
+  final v = (typed ?? '').trim();
+  if (v.isEmpty) return 'Please enter your name';
+  if (v.runes.length > maxProfileNameLength) return 'Your name can be $maxProfileNameLength characters at most.';
+  return null;
+}
+
 /// What is wrong with a username as typed, or null when it can be asked of the website. The website decides whether it is free.
 String? usernameProblem(String typed) {
   final v = typed.trim().toLowerCase();

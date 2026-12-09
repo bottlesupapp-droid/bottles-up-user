@@ -71,6 +71,12 @@ void main() {
       expect(usernameProblem('ab'), isNotNull);
     });
 
+    test('the longest name, and city, "Set up your profile" takes are the ones Edit profile allows', () {
+      final sql = migrationCode('accounts_onboarding');
+      expect(sql, contains('length(v_name) = 0 or length(v_name) > $maxProfileNameLength'));
+      expect(sql, contains('length(v_city) = 0 or length(v_city) > 80'));
+    });
+
     test('the interest limits are the website\'s', () {
       final sql = migrationCode('social_profiles');
       expect(sql, contains('char_length(v_item) < 2 or char_length(v_item) > 30'));
