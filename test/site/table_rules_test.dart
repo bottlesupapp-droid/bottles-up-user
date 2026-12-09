@@ -53,11 +53,6 @@ void main() {
       expect(defaultGuests(parseTableType(tableTypeRow(maxGuests: 1))!), 1);
       expect(defaultGuests(parseTableType({...tableTypeRow(), 'min_guests': 0})!), 1);
     });
-
-    test('the hours offered reach at least the table\'s own minimum', () {
-      expect(maxHoursFor(parseTableType(tableTypeRow(mode: 'hourly', rate: 100, minHours: 2))!), 12);
-      expect(maxHoursFor(parseTableType(tableTypeRow(mode: 'hourly', rate: 100, minHours: 14))!), 14);
-    });
   });
 
   group('which nights can be booked', () {

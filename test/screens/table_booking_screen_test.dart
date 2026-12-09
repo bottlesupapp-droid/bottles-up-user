@@ -134,6 +134,26 @@ void main() {
       expect(find.text('Table total (3 hr)'), findsOneWidget);
     });
 
+    testWidgets('the hours have no top: the website sets no limit, so the plus stays on past twelve and the total keeps following', (tester) async {
+      await open(tester, table: 'tt2');
+      await tester.ensureVisible(find.byKey(const Key('hours-plus')));
+      for (var i = 0; i < 11; i++) {
+        await tester.tap(find.byKey(const Key('hours-plus')));
+        await tester.pump();
+      }
+      expect(textOf(tester, 'hours'), '13', reason: 'one more than the 12 the app used to stop at');
+      expect(tester.widget<IconButton>(find.byKey(const Key('hours-plus'))).onPressed, isNotNull);
+      expect(textOf(tester, 'table-amount'), m(13 * 15000));
+      for (var i = 0; i < 27; i++) {
+        await tester.tap(find.byKey(const Key('hours-plus')));
+        await tester.pump();
+      }
+      expect(textOf(tester, 'hours'), '40', reason: 'past the 24 the staff desk stops at: the online checkout has no limit either');
+      expect(tester.widget<IconButton>(find.byKey(const Key('hours-plus'))).onPressed, isNotNull);
+      expect(textOf(tester, 'table-amount'), m(40 * 15000));
+      expect(find.text('Table total (40 hr)'), findsOneWidget);
+    });
+
     testWidgets('a flat table has no hours', (tester) async {
       await open(tester);
       expect(find.byKey(const Key('hours')), findsNothing);
@@ -419,6 +439,22 @@ void main() {
         await tap(tester, 'pay');
         await settleCalls(tester);
         expect(site.forFunction('create-table-booking-checkout').single.body['hours'], 2);
+      });
+
+      testWidgets('an hourly table sends the hours chosen even past twelve, and the guest sees the total for them first', (tester) async {
+        await open(tester, table: 'tt2');
+        await tester.ensureVisible(find.byKey(const Key('hours-plus')));
+        for (var i = 0; i < 14; i++) {
+          await tester.tap(find.byKey(const Key('hours-plus')));
+          await tester.pump();
+        }
+        expect(textOf(tester, 'hours'), '16');
+        await toReview(tester);
+        expect(find.text('Table (16 hr)'), findsOneWidget);
+        expect(textOf(tester, 'line-table-value'), m(16 * 15000));
+        await tap(tester, 'pay');
+        await settleCalls(tester);
+        expect(site.forFunction('create-table-booking-checkout').single.body['hours'], 16);
       });
 
       testWidgets('a flat table sends no hours', (tester) async {

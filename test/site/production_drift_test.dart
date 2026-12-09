@@ -196,5 +196,8 @@ void main() {
     for (final s in values['site_table_booking_bottles.payment_status'] as List) {
       expect(['paid', 'due_at_venue'], contains(s), reason: 'bottle payment status $s');
     }
+    for (final s in values['site_table_booking_bottles.service_status'] as List) {
+      expect(parseBookingBottle(bottleLineRow(service: s as String))!.serviceLabel, isNotNull, reason: 'bottle service status $s has a plain label for the guest');
+    }
   });
 }

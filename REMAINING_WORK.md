@@ -32,10 +32,10 @@ Bundle IDs: iOS `com.btlup.pop`, Android `com.bottlesup.user`.
 ## B. Features to build (one at a time; discuss each with the user first)
 
 ### B1. VIP table booking: DONE 24 Oct (see "Done" above)
-Left over from it, none blocking: the hourly table has no upper limit on the website, the app offers up to 12 hours; `min_guests` is only where the guest stepper starts (the website does not enforce it); bottle sign text (`bottle_sign_text`) and the website's table detail page (photos, amenities, view) are not in the app; the floor plan cannot be zoomed (the list below it has every table).
+Left over from it, none blocking: `min_guests` is only where the guest stepper starts (the website's online checkout does not enforce it, so the app does not; the staff desk does, `desk_create_walkin`: an owner decision, see `docs/TABLE_BOOKING_PLAN.md`). The hours of an hourly table have no top in the app any more (the online checkout sets none; the desk stops at 24: same place); bottle sign text (`bottle_sign_text`) and the website's table detail page (photos, amenities, view) are not in the app; the floor plan cannot be zoomed (the list below it has every table).
 
 ### B2. My bookings: DONE 24 Oct (see "Done" above)
-Left over from it: the confirmation of a club payment is only pointed out ("use the link in the email"), not done in the app (that is B3); phone sign-ups see no bookings (below); bottle service status (awaiting prep, ready, served) is not shown.
+Left over from it: the confirmation of a club payment is only pointed out ("use the link in the email"), not done in the app (that is B3); phone sign-ups see no bookings (below); bottle service status was listed here as not shown, but My Night's Orders section has shown it since B3 (Order received, Accepted, Being prepared, Ready, On the way, Delivered; nothing for a status the app does not know).
 
 ### B3. After purchase: DONE 25 Oct (see "Done" above)
 ### B4. Guest tickets: DONE 25 Oct, by e-mail only
