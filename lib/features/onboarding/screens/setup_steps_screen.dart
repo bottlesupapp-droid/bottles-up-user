@@ -1,18 +1,31 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../site/models/features.dart';
+import '../../../site/models/inbox.dart';
 import '../../../site/providers/site_providers.dart';
+import '../../../site/rules/profile_rules.dart';
 import '../../../site/site_error.dart';
 import '../../profile/widgets/choose_photo.dart';
 import '../../profile/widgets/profile_avatar.dart';
+import '../setup_social.dart';
 import '../setup_steps.dart';
 
-enum _Step { photo, city, done }
+enum _Step { photo, city, interests, privacy, done }
 
-/// What a new account is shown once: add a photo, say which city you are in, and three things to know. Each of the first two can be skipped, and everything can be changed later
-/// under Profile.
+/// What a new account is shown: photo, city, three things to know. Plus interests and privacy while the social side is open to the person; see [setupWithSocialProvider].
+const List<_Step> _plainSteps = [_Step.photo, _Step.city, _Step.done];
+const List<_Step> _socialSteps = [_Step.photo, _Step.city, _Step.interests, _Step.privacy, _Step.done];
+
+/// How long the city step waits, once the person has moved on from it, to learn whether the social steps follow. After this the walkthrough goes on without them.
+const Duration _planWait = Duration(seconds: 6);
+
+/// What a new account is shown once: add a photo, say which city you are in, and three things to know. While the social side is open to the person there are two more, between the
+/// city and the end: what they like, and who can see them. Every step can be skipped, and everything can be changed later under Profile.
 class SetupStepsScreen extends ConsumerStatefulWidget {
   const SetupStepsScreen({super.key});
 
@@ -22,6 +35,7 @@ class SetupStepsScreen extends ConsumerStatefulWidget {
 
 class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
   final _city = TextEditingController();
+  final _interest = TextEditingController();
   _Step _step = _Step.photo;
   String? _photo;
   String? _name;
@@ -29,19 +43,42 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
   bool _busy = false;
   String? _problem;
 
+  /// Whether the two social steps are part of this walkthrough. Null until it is known; then the first answer is kept (the steps are never shown and then taken away) unless the phone's
+  /// age check later says no.
+  bool? _withSocial;
+
+  /// Continue or Skip was pressed on the city step before [_withSocial] was known: the screen is waiting to learn which step comes next.
+  bool _waiting = false;
+  Timer? _waitTimer;
+
+  /// What the social steps started from (null until it has been read), what has been saved since, and what is chosen now.
+  SocialStart? _start;
+  bool _loadingSocial = false;
+  List<String> _interests = [];
+  bool _private = false;
+  MessagesFrom _who = MessagesFrom.everyone;
+  bool _show = false;
+
   @override
   void initState() {
     super.initState();
+    _withSocial = ref.read(setupWithSocialProvider);
     _load();
   }
 
   @override
   void dispose() {
+    _waitTimer?.cancel();
     _city.dispose();
+    _interest.dispose();
     super.dispose();
   }
 
   SupabaseClient get _db => ref.read(siteClientProvider);
+
+  List<_Step> get _steps => _withSocial == true ? _socialSteps : _plainSteps;
+
+  int get _at => _steps.indexOf(_step);
 
   /// What the account already has (a Google sign-in brings a picture). If it cannot be read the steps still work; they just start empty.
   Future<void> _load() async {
@@ -63,10 +100,50 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
     }
   }
 
-  void _go(_Step step) => setState(() {
-        _step = step;
+  void _go(_Step step) {
+    _waitTimer?.cancel();
+    setState(() {
+      _waiting = false;
+      _step = step;
+      _problem = null;
+    });
+    if ((step == _Step.interests || step == _Step.privacy) && _start == null && !_loadingSocial) _loadSocial();
+  }
+
+  void _back() => _go(_steps[_at - 1]);
+
+  /// On to the next step. From the city step that is the first one that depends on [_withSocial], so if it is still not known the screen waits for it (a moment, not for ever).
+  void _advance() {
+    if (_step == _Step.city && _withSocial == null) {
+      setState(() {
+        _waiting = true;
         _problem = null;
       });
+      _waitTimer?.cancel();
+      _waitTimer = Timer(_planWait, () {
+        if (!mounted || !_waiting) return;
+        _withSocial ??= false;
+        _go(_steps[_at + 1]);
+      });
+      return;
+    }
+    _go(_steps[_at + 1]);
+  }
+
+  /// The answer to "is the social side open to this person" came in, or changed.
+  void _planChanged(bool? plan) {
+    if (plan == null) return;
+    if (_withSocial == null) {
+      _withSocial = plan;
+      if (_waiting) return _go(_steps[_at + 1]);
+      setState(() {});
+    } else if (_withSocial == true && !plan) {
+      // The phone's age check said no after all: nothing more of the social side is shown, and nothing more of it is saved.
+      _withSocial = false;
+      if (_step == _Step.interests || _step == _Step.privacy) return _go(_Step.done);
+      setState(() {});
+    }
+  }
 
   Future<void> _choosePhoto() async {
     final jpeg = await chooseSquarePhoto(context, ref);
@@ -92,7 +169,7 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
   Future<void> _saveCity() async {
     final city = _city.text.trim();
     // Nothing typed, or nothing changed: there is nothing to save.
-    if (city.isEmpty || city == _savedCity) return _go(_Step.done);
+    if (city.isEmpty || city == _savedCity) return _advance();
     setState(() {
       _busy = true;
       _problem = null;
@@ -102,13 +179,128 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
       if (saved.isEmpty) throw StateError('The profile could not be updated');
       if (!mounted) return;
       _savedCity = city;
-      _go(_Step.done);
+      _advance();
     } catch (error) {
       logProblem('save city', error);
       if (mounted) setState(() => _problem = 'We could not save your city. Try again, or skip it for now.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Reads what the person already has before the first social step shows anything, so that saving never puts the default over a setting they chose before.
+  Future<void> _loadSocial() async {
+    setState(() {
+      _loadingSocial = true;
+      _problem = null;
+    });
+    try {
+      final start = await ref.read(setupSocialServiceProvider).load(messages: ref.read(featureOnProvider(Feature.inbox)));
+      if (!mounted) return;
+      setState(() {
+        _start = start;
+        _interests = [...start.interests];
+        _private = start.isPrivate;
+        _who = start.who;
+        _show = start.onGuestLists;
+      });
+    } catch (error) {
+      logProblem('read the social profile for setup', error);
+      if (mounted) setState(() => _problem = error is SiteException ? error.message : loadFailedMessage('your profile'));
+    } finally {
+      if (mounted) setState(() => _loadingSocial = false);
+    }
+  }
+
+  /// Runs a save of the social steps. A refusal is shown in the website's own words; anything else in plain ones. Either way the person stays where they are, with Skip still there.
+  Future<void> _saveSocial(String what, Future<void> Function() save) async {
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    try {
+      await save();
+      if (!mounted) return;
+      // What the rest of the app knows about the profile is out of date now.
+      ref.invalidate(myProfilesProvider);
+      _advance();
+    } catch (error) {
+      logProblem('save $what', error);
+      if (mounted) setState(() => _problem = error is SiteException ? error.message : 'We could not save your $what. Try again, or skip them for now.');
+      if (mounted) ref.invalidate(myProfilesProvider);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _toggleInterest(String value) {
+    setState(() {
+      if (_interests.contains(value)) {
+        _interests = [..._interests]..remove(value);
+        _problem = null;
+      } else if (_interests.length >= setupMaxInterests) {
+        _problem = 'Choose up to $setupMaxInterests interests.';
+      } else {
+        _interests = [..._interests, value];
+        _problem = null;
+      }
+    });
+  }
+
+  void _addInterest() {
+    final typed = _interest.text;
+    if (typed.trim().isEmpty) return;
+    final r = cleanInterests([..._interests, typed]);
+    setState(() {
+      if (r.problem != null) {
+        _problem = r.problem;
+        return;
+      }
+      _interests = r.interests;
+      _interest.clear();
+      _problem = null;
+    });
+  }
+
+  Future<void> _saveInterests() async {
+    final start = _start;
+    if (start == null) return;
+    final cleaned = cleanInterests(_interests);
+    if (cleaned.problem != null) return setState(() => _problem = cleaned.problem);
+    // Nothing chosen, or nothing different from what is saved: there is nothing to save.
+    if (_sameWords(cleaned.interests, start.interests)) return _advance();
+    await _saveSocial('interests', () async {
+      final saved = await ref.read(setupSocialServiceProvider).save(isNew: start.profileId == null, isPrivate: start.isPrivate, interests: cleaned.interests);
+      _start = _start!.copyWith(profileId: saved.id, isPrivate: saved.isPrivate, interests: saved.interests);
+      _interests = [...saved.interests];
+    });
+  }
+
+  Future<void> _savePrivacy() async {
+    final start = _start;
+    if (start == null) return;
+    final messages = ref.read(featureOnProvider(Feature.inbox));
+    final privateChanged = _private != start.isPrivate;
+    final whoChanged = messages && _who != start.who;
+    final showChanged = _show != start.onGuestLists;
+    if (!privateChanged && !whoChanged && !showChanged) return _advance();
+    await _saveSocial('privacy settings', () async {
+      final social = ref.read(setupSocialServiceProvider);
+      // Each part that gets through is remembered at once, so trying again after a failure sends only what is left.
+      if (privateChanged || _start!.profileId == null) {
+        final saved = await social.save(isNew: _start!.profileId == null, isPrivate: _private, interests: _start!.interests);
+        _start = _start!.copyWith(profileId: saved.id, isPrivate: saved.isPrivate, interests: saved.interests);
+      }
+      final id = _start!.profileId!;
+      if (whoChanged) {
+        await social.setMessagesFrom(id, _who);
+        _start = _start!.copyWith(who: _who);
+      }
+      if (showChanged) {
+        await social.setOnGuestLists(id, _show);
+        _start = _start!.copyWith(onGuestLists: _show);
+      }
+    });
   }
 
   Future<void> _finish() async {
@@ -127,23 +319,27 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
   /// The phone's own back button (Android) goes back a step. On the first step it is left to do what it always does, which also closes the crop screen when that is open (it only
   /// opens from the first step). The router never asks a screen that is the only one open, so the button is listened for here.
   Future<bool> _systemBack() async {
-    if (_step.index == 0) return false;
-    if (!_busy) _go(_Step.values[_step.index - 1]);
+    if (_at == 0) return false;
+    if (!_busy) _back();
     return true;
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<bool?>(setupWithSocialProvider, (_, plan) => _planChanged(plan));
     final theme = Theme.of(context);
+    final steps = _steps;
+    final at = _at;
     return BackButtonListener(
       onBackButtonPressed: _systemBack,
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
-          leading: _step.index == 0 ? null : BackButton(key: const Key('setup-back'), onPressed: _busy ? null : () => _go(_Step.values[_step.index - 1])),
-          title: Text('${_step.index + 1} of ${_Step.values.length}', key: const Key('setup-progress'), style: theme.textTheme.titleSmall),
+          leading: at == 0 ? null : BackButton(key: const Key('setup-back'), onPressed: _busy ? null : _back),
+          // How many steps there are is not said until it is known, so the count never changes under the person.
+          title: Text(_withSocial == null ? 'Step ${at + 1}' : '${at + 1} of ${steps.length}', key: const Key('setup-progress'), style: theme.textTheme.titleSmall),
           actions: [
-            if (_step != _Step.done) TextButton(key: const Key('setup-skip'), onPressed: _busy ? null : () => _go(_Step.values[_step.index + 1]), child: const Text('Skip')),
+            if (_step != _Step.done) TextButton(key: const Key('setup-skip'), onPressed: _busy || _waiting ? null : _advance, child: const Text('Skip')),
           ],
         ),
         body: SafeArea(
@@ -158,6 +354,8 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
                     ...switch (_step) {
                       _Step.photo => _photoStep(theme),
                       _Step.city => _cityStep(theme),
+                      _Step.interests => _interestsStep(theme),
+                      _Step.privacy => _privacyStep(theme),
                       _Step.done => _doneStep(theme),
                     },
                     if (_problem != null)
@@ -196,14 +394,106 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
         TextField(
           key: const Key('setup-city'),
           controller: _city,
-          enabled: !_busy,
+          enabled: !_busy && !_waiting,
           maxLength: 80,
           textCapitalization: TextCapitalization.words,
           decoration: const InputDecoration(labelText: 'City', counterText: '', border: OutlineInputBorder()),
         ),
         const SizedBox(height: 16),
-        FilledButton(key: const Key('setup-next'), onPressed: _busy ? null : _saveCity, child: Text(_busy ? 'Saving...' : 'Continue')),
+        FilledButton(key: const Key('setup-next'), onPressed: _busy || _waiting ? null : _saveCity, child: Text(_busy ? 'Saving...' : (_waiting ? 'One moment...' : 'Continue'))),
       ];
+
+  /// The two social steps wait for what the person already has; if it could not be read, they say so and offer to try again (Skip is always there).
+  List<Widget> _socialWaiting(ThemeData theme, String title, String text) => [
+        _heading(theme, title, text),
+        if (_loadingSocial) const Center(child: CircularProgressIndicator(key: Key('setup-social-loading'))),
+        if (!_loadingSocial) OutlinedButton(key: const Key('setup-social-retry'), onPressed: _loadSocial, child: const Text('Try again')),
+      ];
+
+  List<Widget> _interestsStep(ThemeData theme) {
+    const title = 'What are you into?';
+    const text = 'Pick up to $setupMaxInterests. Only you can see them, and you can change them any time.';
+    if (_start == null) return _socialWaiting(theme, title, text);
+    final known = {for (final c in setupInterestChoices) c.value};
+    return [
+      _heading(theme, title, text),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final c in setupInterestChoices) _interestChip(c.value, c.label),
+          // What the person had chosen before, when it is not one of the above.
+          for (final v in _interests)
+            if (!known.contains(v)) _interestChip(v, v),
+        ],
+      ),
+      const SizedBox(height: 16),
+      Row(children: [
+        Expanded(
+          child: TextField(
+            key: const Key('setup-interest-field'),
+            controller: _interest,
+            enabled: !_busy,
+            maxLength: 30,
+            onSubmitted: (_) => _addInterest(),
+            decoration: const InputDecoration(labelText: 'Add your own', counterText: ''),
+          ),
+        ),
+        IconButton(key: const Key('setup-interest-add'), tooltip: 'Add', icon: const Icon(Icons.add_circle_outline), onPressed: _busy ? null : _addInterest),
+      ]),
+      const SizedBox(height: 16),
+      FilledButton(key: const Key('setup-next'), onPressed: _busy ? null : _saveInterests, child: Text(_busy ? 'Saving...' : 'Continue')),
+    ];
+  }
+
+  Widget _interestChip(String value, String label) => FilterChip(
+        key: Key('setup-interest-$value'),
+        label: Text(label),
+        selected: _interests.contains(value),
+        onSelected: _busy ? null : (_) => _toggleInterest(value),
+      );
+
+  List<Widget> _privacyStep(ThemeData theme) {
+    const title = 'Who can see you?';
+    const text = 'Choose now. You can change all of this later in Privacy settings.';
+    if (_start == null) return _socialWaiting(theme, title, text);
+    final messages = ref.watch(featureOnProvider(Feature.inbox));
+    return [
+      _heading(theme, title, text),
+      SwitchListTile(
+        key: const Key('setup-private'),
+        contentPadding: EdgeInsets.zero,
+        value: _private,
+        onChanged: _busy ? null : (v) => setState(() => _private = v),
+        title: const Text('Private account'),
+        subtitle: const Text('Only people you approve can see your posts, your followers and who you follow. Anyone can still see your name and picture.'),
+      ),
+      SwitchListTile(
+        key: const Key('setup-guest-lists'),
+        contentPadding: EdgeInsets.zero,
+        value: _show,
+        onChanged: _busy ? null : (v) => setState(() => _show = v),
+        title: const Text('Show me on guest lists'),
+        subtitle: const Text('Where an event shows who is going, other ticket holders can see you.'),
+      ),
+      if (messages) ...[
+        const SizedBox(height: 16),
+        Text('Who can message me', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+        RadioGroup<MessagesFrom>(
+          groupValue: _who,
+          onChanged: (v) {
+            if (v != null && !_busy) setState(() => _who = v);
+          },
+          child: Column(children: [
+            for (final c in MessagesFrom.values) RadioListTile<MessagesFrom>(key: Key('setup-messages-from-${c.name}'), contentPadding: EdgeInsets.zero, value: c, enabled: !_busy, title: Text(c.label), subtitle: Text(c.hint)),
+          ]),
+        ),
+        const Padding(padding: EdgeInsets.only(top: 4), child: Text('Conversations you have already accepted carry on.')),
+      ],
+      const SizedBox(height: 16),
+      FilledButton(key: const Key('setup-next'), onPressed: _busy ? null : _savePrivacy, child: Text(_busy ? 'Saving...' : 'Continue')),
+    ];
+  }
 
   List<Widget> _doneStep(ThemeData theme) {
     Widget tip(IconData icon, String key, String text) => Padding(
@@ -223,3 +513,6 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
     ];
   }
 }
+
+/// The same words, whatever the order they were chosen in.
+bool _sameWords(List<String> a, List<String> b) => a.length == b.length && a.toSet().containsAll(b);
