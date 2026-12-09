@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'adult.dart';
 import 'fake_website.dart';
 
 /// A signed-in customer for the screens that need one (the screens read the e-mail, name and phone from it).
@@ -20,6 +21,7 @@ Future<void> pumpSite(
   bool settle = true,
   List<Override> overrides = const [],
   ThemeData? theme,
+  bool adult = true,
 }) async {
   tester.view.physicalSize = const Size(800, 2200);
   tester.view.devicePixelRatio = 1;
@@ -32,6 +34,7 @@ Future<void> pumpSite(
         opened?.add(uri);
         return canOpen;
       }),
+      if (adult) adultForSocial,
       ...overrides,
     ],
     child: MaterialApp(theme: theme, home: child),

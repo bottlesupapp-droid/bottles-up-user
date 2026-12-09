@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/age/social_age.dart';
 import '../../../site/models/features.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../social/screens/explore_screen.dart';
@@ -138,7 +139,9 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
   Widget build(BuildContext context) {
     // Which layout to show comes from BottlesUp's switches. Until they are known nothing is drawn, so the wrong layout is never flashed.
     final features = ref.watch(featuresProvider);
-    if (!features.hasValue && !features.hasError) {
+    // The same while the remembered age answer is read, for the same reason.
+    final restoringAge = ref.watch(socialSwitchedOnProvider) && ref.watch(socialAgeProvider).restoring;
+    if ((!features.hasValue && !features.hasError) || restoringAge) {
       return const Scaffold(body: Center(child: CircularProgressIndicator(key: Key('shell-loading'))));
     }
     _social = ref.watch(featureOnProvider(Feature.social));

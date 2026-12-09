@@ -9,6 +9,7 @@ import '../../../site/providers/site_providers.dart';
 import '../../../site/rules/hiring_rules.dart';
 import '../../../site/site_error.dart';
 import '../../hire/widgets/hire_widgets.dart';
+import 'age_check.dart';
 import 'business_tools_card.dart';
 import 'profile_widgets.dart';
 import 'switcher_sheet.dart';
@@ -19,6 +20,9 @@ class SocialEntryCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(socialAgeLockedProvider)) {
+      return const Padding(padding: EdgeInsets.fromLTRB(BuSpace.page, 0, BuSpace.page, BuSpace.l), child: AgeCheckCard());
+    }
     if (!ref.watch(featureOnProvider(Feature.social))) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final profiles = ref.watch(myProfilesProvider);

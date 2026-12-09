@@ -185,6 +185,12 @@ void main() {
       expect(written, allOf(contains('Show me on guest lists'), contains('paid ticket'), contains('Off for every person until they turn on')));
     });
 
+    test('the age check is said, in the app and in the written list: only a yes is kept, on the phone', () {
+      final says = dataCollected.firstWhere((s) => s.title == 'On your phone').lines.join(' ');
+      expect(says, allOf(contains('18 or over'), contains('on your phone'), contains('not sent to BottlesUp')));
+      expect(File('docs/DATA_COLLECTED_USER_APP.md').readAsStringSync(), allOf(contains('Age check.'), contains('18 or over'), contains('not sent to BottlesUp')));
+    });
+
     test('every kind declared is said in words in the app\'s own list', () {
       final all = dataCollected.expand((s) => s.lines).join(' ').toLowerCase();
       for (final needle in expected.values) {
