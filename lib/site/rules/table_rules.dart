@@ -13,6 +13,9 @@ import 'deposit_rules.dart';
 /// A time slot that starts before this is the tail of the PREVIOUS calendar day's night (a table booked for 1:00 AM is a guest arriving the morning after the night they picked).
 const String afterMidnightCutoff = '06:00:00';
 
+/// The most hours the stepper offers for an hourly table. The website sets no limit; this only keeps the control sensible.
+const int maxHoursOffered = 12;
+
 const int tableNameMin = 2;
 const int tableNameMax = 120;
 const int tablePhoneMax = 40;
@@ -30,6 +33,9 @@ int defaultGuests(TableType t) {
   final start = t.minGuests ?? 2;
   return start < 1 ? 1 : (start > t.maxGuests ? t.maxGuests : start);
 }
+
+/// The most hours the stepper offers for this table: [maxHoursOffered], or its own minimum when that is higher.
+int maxHoursFor(TableType t) => t.minimumHours > maxHoursOffered ? t.minimumHours : maxHoursOffered;
 
 DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 

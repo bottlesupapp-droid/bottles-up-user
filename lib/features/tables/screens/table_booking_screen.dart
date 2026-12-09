@@ -281,15 +281,13 @@ class _TableBookingScreenState extends ConsumerState<TableBookingScreen> {
     );
   }
 
-  /// A stepper from [min] up to [max], or with no top when [max] is null (the hours of an hourly table: the website's booking page and `create-table-booking-checkout` set no limit, so the
-  /// app does not invent one; the website checks again when the guest pays).
-  Widget _stepper(String keyBase, String label, int value, int min, int? max, void Function(int) set) {
+  Widget _stepper(String keyBase, String label, int value, int min, int max, void Function(int) set) {
     return Row(
       children: [
         Expanded(child: Text(label)),
         IconButton(key: Key('$keyBase-minus'), onPressed: value <= min || _busy ? null : () => set(value - 1), icon: const Icon(Icons.remove_circle_outline)),
         Text('$value', key: Key(keyBase), style: Theme.of(context).textTheme.titleLarge),
-        IconButton(key: Key('$keyBase-plus'), onPressed: (max != null && value >= max) || _busy ? null : () => set(value + 1), icon: const Icon(Icons.add_circle_outline)),
+        IconButton(key: Key('$keyBase-plus'), onPressed: value >= max || _busy ? null : () => set(value + 1), icon: const Icon(Icons.add_circle_outline)),
       ],
     );
   }
@@ -330,7 +328,7 @@ class _TableBookingScreenState extends ConsumerState<TableBookingScreen> {
               _guests = n;
               _problem = null;
             })),
-        if (t.isHourly) _stepper('hours', 'Hours (at least ${t.minimumHours})', _hours, t.minimumHours, null, (n) => setState(() {
+        if (t.isHourly) _stepper('hours', 'Hours (at least ${t.minimumHours})', _hours, t.minimumHours, maxHoursFor(t), (n) => setState(() {
               _hours = n;
               _problem = null;
             })),
