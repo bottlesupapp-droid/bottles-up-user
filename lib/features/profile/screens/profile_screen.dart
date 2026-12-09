@@ -1,14 +1,19 @@
+import 'package:bottles_up_user/features/profile/widgets/profile_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:ionicons/ionicons.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../features/auth/providers/auth_provider.dart';
 import '../../../shared/widgets/loading_indicator.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../social/widgets/social_entry_card.dart';
 import '../../../site/site_error.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/ui/bu_kit.dart';
+import '../../../site/rules/night_rules.dart';
+import '../../classic/screens/home_tab.dart' show ClassicNightCard;
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -98,7 +103,7 @@ class ProfileScreenInternal extends ConsumerWidget {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Logout failed: ${e.toString()}'),
-              backgroundColor: Colors.red,
+              backgroundColor: context.bu.red,
             ),
           );
         }
@@ -110,6 +115,7 @@ class ProfileScreenInternal extends ConsumerWidget {
     final shouldDelete = await _showDeleteAccountConfirmation(context);
     if (!shouldDelete || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
+    final red = context.bu.red;
     final router = GoRouter.of(context);
     final service = ref.read(accountServiceProvider);
     // Nothing else can be tapped while the website removes the account.
@@ -127,7 +133,7 @@ class ProfileScreenInternal extends ConsumerWidget {
     }
     if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
     if (problem != null) {
-      messenger.showSnackBar(SnackBar(content: Text(problem), backgroundColor: Colors.red));
+      messenger.showSnackBar(SnackBar(content: Text(problem), backgroundColor: red));
       return;
     }
     resetSocialState(ref);
@@ -135,280 +141,145 @@ class ProfileScreenInternal extends ConsumerWidget {
     router.go('/login');
   }
 
-  String _getProfileImageUrl(User user) {
-    // Try to get profile picture from user metadata or profiles table
-    String? avatarUrl = user.userMetadata?['avatar_url'] as String?;
-
-    // If no avatar URL, generate a placeholder with user's initials or email
-    if (avatarUrl == null || avatarUrl.isEmpty) {
-      final String name = user.userMetadata?['name'] as String? ?? user.email ?? 'User';
-      return 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(name)}&background=random&color=fff&size=200';
-    }
-
-    return avatarUrl;
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authStateProvider);
-    
+    final bu = context.bu;
+    final theme = Theme.of(context);
+    final busy = authState.maybeMap(loading: (_) => true, orElse: () => false);
+
+    Widget row(String key, IconData icon, String title, String subtitle, VoidCallback onTap) => BuListRow(key: Key(key), icon: icon, title: title, subtitle: subtitle, onTap: onTap);
+
     return Scaffold(
       body: authState.maybeMap(
-        authenticated: (state) => Theme(
-          data: Theme.of(context).copyWith(
-            listTileTheme: const ListTileThemeData(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.zero,
-              ),
-            ),
-          ),
-          child: SingleChildScrollView(
+        authenticated: (state) {
+          final name = ((state.user.userMetadata?['name'] as String?) ?? '').trim();
+          final shownName = name.isEmpty ? 'You' : name;
+          final tickets = (ref.watch(myTicketOrdersProvider).valueOrNull ?? const []).where((o) => o.isPaid).length;
+          final tables = (ref.watch(myTableBookingsProvider).valueOrNull ?? const []).where((b) => b.isPaid).length;
+          final next = nextUp(bookings: ref.watch(myTableBookingsProvider).valueOrNull ?? const [], orders: ref.watch(myTicketOrdersProvider).valueOrNull ?? const [], now: DateTime.now());
+          Widget stat(String key, String value, String label) => Expanded(
+                child: Column(
+                  children: [
+                    Text(value, key: Key(key), style: theme.textTheme.titleLarge?.copyWith(fontSize: 18)),
+                    const SizedBox(height: 4),
+                    Text(label, style: theme.textTheme.bodySmall?.copyWith(color: bu.muted)),
+                  ],
+                ),
+              );
+          return ListView(
+            key: const Key('profile-list'),
             controller: scrollController,
-            child: Column(
-              children: [
-                // Header with title
-                SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Profile',
-                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+            padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top, bottom: kBottomNavigationBarHeight + MediaQuery.of(context).padding.bottom + 56),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(BuSpace.l, BuSpace.s, BuSpace.s, BuSpace.s),
+                child: Row(
+                  children: [
+                    const BuWordmark(height: 30),
+                    const Spacer(),
+                    IconButton(key: const Key('profile-menu'), tooltip: 'Settings', onPressed: () => context.push('/profile/settings'), icon: Icon(Ionicons.menu_outline, color: bu.ink)),
+                    IconButton(key: const Key('profile-edit'), tooltip: 'Edit profile', onPressed: () => context.push('/profile/edit'), icon: Icon(Iconsax.edit_2, color: bu.ink)),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(BuSpace.page, BuSpace.s, BuSpace.page, 0),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 84,
+                      height: 84,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [bu.orange, const Color(0xFF8D2AFF)])),
+                      child: Container(
+                        // Drawn over the picture, so the gap to the gradient ring stays.
+                        foregroundDecoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: bu.bg, width: 3)),
+                        child: ProfileAvatar(url: state.user.userMetadata?['avatar_url'] as String?, name: name.isEmpty ? state.user.email : name, size: 78),
                       ),
                     ),
-                  ),
-                ),
-                // Profile Image and Name
-                Center(
-                  child: Stack(
-                    children: [
-                      Container(
-                        width: 100,
-                        height: 100,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          image: DecorationImage(
-                            image: NetworkImage(_getProfileImageUrl(state.user)),
-                            fit: BoxFit.cover,
+                    const SizedBox(width: BuSpace.l),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(child: Text(shownName, key: const Key('profile-name'), style: theme.textTheme.titleLarge?.copyWith(fontSize: 20), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                              if (state.user.emailConfirmedAt != null) ...[const SizedBox(width: 6), Icon(Ionicons.checkmark_circle, size: 18, color: bu.orangeText)],
+                            ],
                           ),
-                          border: Border.all(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .primary
-                                .withValues(alpha: 0.2),
-                            width: 4,
-                          ),
-                        ),
-                      ),
-                      if (state.user.emailConfirmedAt != null) // Show verified badge if email is confirmed
-                        Positioned(
-                          bottom: 0,
-                          right: 0,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Iconsax.verify,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const Gap(12),
-                Text(
-                  (state.user.userMetadata?['name'] as String?) ?? 'User',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-                const Gap(4),
-                Text(
-                  state.user.email ?? 'No email provided',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                      ),
-                ),
-                const Gap(32),
-
-                const SocialEntryCard(),
-
-                // Premium Plan Button - Commented out as requested
-                /*
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: ClipPath(
-                    clipper: ShapeBorderClipper(
-                      shape: ContinuousRectangleBorder(
-                        borderRadius: BorderRadius.circular(40),
+                          const SizedBox(height: 4),
+                          Text(state.user.email ?? 'No email provided', key: const Key('profile-email'), style: theme.textTheme.bodyMedium?.copyWith(color: bu.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ],
                       ),
                     ),
-                    child: Material(
-                      color: Theme.of(context).colorScheme.primary,
-                      child: InkWell(
-                        onTap: () {
-                          // TODO: Handle premium plan tap
-                        },
-                        child: ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: Theme.of(context)
-                                .colorScheme
-                                .onPrimary
-                                .withValues(alpha: 0.2),
-                            child: Icon(
-                              Iconsax.crown,
-                              color: Theme.of(context).colorScheme.onPrimary,
-                            ),
-                          ),
-                          title: Text(
-                            'Get Premium Plan',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(
-                                  color: Theme.of(context).colorScheme.onPrimary,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                          ),
-                          subtitle: Text(
-                            'Unlock exclusive features and benefits',
-                            style:
-                                Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onPrimary
-                                          .withValues(alpha: 0.8),
-                                    ),
-                          ),
-                          trailing: Icon(
-                            Iconsax.arrow_right_1,
-                            color: Theme.of(context).colorScheme.onPrimary,
-                          ),
-                        ),
-                      ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(BuSpace.page, BuSpace.xl, BuSpace.page, BuSpace.l),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    stat('stat-tickets', '$tickets', tickets == 1 ? 'Ticket' : 'Tickets'),
+                    stat('stat-tables', '$tables', tables == 1 ? 'Table' : 'Tables'),
+                  ],
+                ),
+              ),
+              if (next != null) ClassicNightCard(next: next),
+              const SocialEntryCard(),
+              const SizedBox(height: BuSpace.l),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: BuSpace.page),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const BuEyebrow('Your bookings'),
+                    const SizedBox(height: BuSpace.m),
+                    BuListCard(children: [
+                      row('profile-my-bookings', Ionicons.ticket_outline, 'My Night', 'Your tickets and tables, with their codes', () => context.push('/me/bookings')),
+                    ]),
+                    const SizedBox(height: BuSpace.xl),
+                    const BuEyebrow('Account'),
+                    const SizedBox(height: BuSpace.m),
+                    BuListCard(children: [
+                      row('profile-edit-row', Ionicons.person_outline, 'Edit Profile', 'Your name, phone and date of birth', () => context.push('/profile/edit')),
+                      row('profile-settings', Ionicons.settings_outline, 'Settings', 'App preferences and notifications', () => context.push('/profile/settings')),
+                      row('profile-privacy', Ionicons.document_text_outline, 'Privacy Policy', 'How we protect your data', () => context.push('/profile/privacy-policy')),
+                      row('profile-data', Ionicons.shield_checkmark_outline, 'What this app collects', 'The data the app uses, and why', () => context.push('/profile/data')),
+                      row('profile-terms', Ionicons.document_outline, 'Terms & Conditions', 'The rules of using BottlesUp', () => context.push('/profile/terms-conditions')),
+                    ]),
+                    const SizedBox(height: BuSpace.xl),
+                    OutlinedButton.icon(
+                      key: const Key('profile-delete'),
+                      onPressed: busy ? null : () => _handleDeleteAccount(context, ref),
+                      style: OutlinedButton.styleFrom(foregroundColor: bu.red, side: BorderSide(color: bu.red.withValues(alpha: 0.6))),
+                      icon: const Icon(Ionicons.trash_outline, size: 18),
+                      label: const Text('Delete Account'),
                     ),
-                  ),
-                ),
-                const Gap(32),
-                */
-
-                // Menu Items
-                ListTile(
-                  leading: const Icon(Iconsax.user),
-                  title: const Text('Edit Profile'),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 20),
-                  onTap: () => context.push('/profile/edit'),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Iconsax.setting_2),
-                  title: const Text('Settings'),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 20),
-                  onTap: () => context.push('/profile/settings'),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Iconsax.document_text),
-                  title: const Text('Privacy Policy'),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 20),
-                  onTap: () => context.push('/profile/privacy-policy'),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Iconsax.shield_tick),
-                  title: const Text('What this app collects'),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 20),
-                  onTap: () => context.push('/profile/data'),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Iconsax.document_text_1),
-                  title: const Text('Terms & Conditions'),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 20),
-                  onTap: () => context.push('/profile/terms-conditions'),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(
-                    Iconsax.trash,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                  title: Text(
-                    'Delete Account',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                      fontWeight: FontWeight.w500,
+                    const SizedBox(height: BuSpace.m),
+                    OutlinedButton.icon(
+                      key: const Key('profile-logout'),
+                      onPressed: busy ? null : () => _handleLogout(context, ref),
+                      style: OutlinedButton.styleFrom(foregroundColor: bu.red, side: BorderSide(color: bu.red.withValues(alpha: 0.6))),
+                      icon: busy ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(bu.red))) : const Icon(Ionicons.log_out_outline, size: 18),
+                      label: const Text('Logout'),
                     ),
-                  ),
-                  trailing: authState.maybeMap(
-                    loading: (_) => const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                    orElse: () => const Icon(Icons.arrow_forward_ios, size: 20),
-                  ),
-                  enabled: authState.maybeMap(
-                    loading: (_) => false,
-                    orElse: () => true,
-                  ),
-                  onTap: () => _handleDeleteAccount(context, ref),
+                  ],
                 ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(
-                    Iconsax.logout,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                  title: Text(
-                    'Logout',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  trailing: authState.maybeMap(
-                    loading: (_) => const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                    orElse: () => const Icon(Icons.arrow_forward_ios, size: 20),
-                  ),
-                  enabled: authState.maybeMap(
-                    loading: (_) => false,
-                    orElse: () => true,
-                  ),
-                  onTap: () => _handleLogout(context, ref),
-                ),
-                SizedBox(height: kBottomNavigationBarHeight + MediaQuery.of(context).padding.bottom + 32),
-              ],
-            ),
-          ),
-        ),
+              ),
+            ],
+          );
+        },
         loading: (_) => const Center(child: LoadingIndicator()),
         orElse: () => Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                'Not logged in',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+              Text('Not logged in', style: theme.textTheme.titleLarge),
               const Gap(8),
-              FilledButton(
-                onPressed: () => context.go('/login'),
-                child: const Text('Go to Login'),
-              ),
+              FilledButton(onPressed: () => context.go('/login'), child: const Text('Go to Login')),
             ],
           ),
         ),

@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 import 'package:bottles_up_user/features/auth/screens/forgot_password_screen.dart';
 import 'package:bottles_up_user/features/auth/screens/login_screen.dart';
 import 'package:bottles_up_user/features/auth/screens/phone_login_screen.dart';
 import 'package:bottles_up_user/features/auth/screens/reset_password_screen.dart';
+import 'package:bottles_up_user/features/auth/screens/verify_reset_code_screen.dart';
 import 'package:bottles_up_user/features/auth/screens/signup_screen.dart';
 import 'package:bottles_up_user/features/bookings_site/screens/add_bottles_screen.dart';
 import 'package:bottles_up_user/features/bookings_site/screens/table_booking_detail_screen.dart';
 import 'package:bottles_up_user/features/discover/screens/event_page_screen.dart';
 import 'package:bottles_up_user/features/main_navigation/screens/main_navigation_screen.dart';
+import 'package:bottles_up_user/features/onboarding/screens/setup_steps_screen.dart';
+import 'package:bottles_up_user/features/onboarding/setup_steps.dart';
 import 'package:bottles_up_user/features/profile/screens/complete_profile_screen.dart';
 import 'package:bottles_up_user/features/profile/screens/data_collected_screen.dart';
 import 'package:bottles_up_user/features/profile/screens/edit_profile_screen.dart';
@@ -38,6 +42,7 @@ import 'package:bottles_up_user/features/social/screens/story_viewer_screen.dart
 import 'package:bottles_up_user/features/social/screens/people_list_screen.dart';
 import 'package:bottles_up_user/features/social/screens/people_search_screen.dart';
 import 'package:bottles_up_user/features/social/screens/social_profile_screen.dart';
+import 'package:bottles_up_user/features/social/widgets/age_check.dart';
 import 'package:bottles_up_user/features/social/screens/social_setup_screen.dart';
 import 'package:bottles_up_user/features/hire/screens/hire_form_screen.dart';
 import 'package:bottles_up_user/features/billing/screens/earnings_screen.dart';
@@ -82,6 +87,7 @@ const _publicRoutes = {
   '/signup',
   '/phone-login',
   '/forgot-password',
+  '/verify-reset-code',
   '/reset-password',
 };
 
@@ -128,8 +134,10 @@ final appRouter = GoRouter(
     }
 
     // Anyone signed in whose profile lacks an e-mail, a phone number or a date of birth completes it before reaching any screen. The sign-in pages and the password reset are left alone.
+    // After that, an account that has just been made is shown the setup steps, once.
     if (!isPublic) {
-      return profileGateRedirect(loggedIn: isLoggedIn, uri: state.uri, state: profileGate.state);
+      return profileGateRedirect(loggedIn: isLoggedIn, uri: state.uri, state: profileGate.state) ??
+          setupStepsRedirect(uri: state.uri, due: setupSteps.due(Supabase.instance.client.auth.currentUser));
     }
 
     return null;
@@ -139,7 +147,7 @@ final appRouter = GoRouter(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.error_outline, size: 48, color: Colors.red),
+          Icon(Icons.error_outline, size: 48, color: context.bu.red),
           const SizedBox(height: 16),
           Text('Page not found: ${state.uri}'),
           const SizedBox(height: 16),
@@ -178,34 +186,21 @@ final List<RouteBase> appRoutes = [
   ),
   GoRoute(
     path: '/forgot-password',
-    builder: (context, state) => const ForgotPasswordScreen(),
+    // ?expired=1: the person came from a reset link that no longer works.
+    builder: (context, state) => ForgotPasswordScreen(linkExpired: state.uri.queryParameters['expired'] == '1'),
+  ),
+  GoRoute(
+    path: '/verify-reset-code',
+    builder: (context, state) => VerifyResetCodeScreen(email: state.uri.queryParameters['email'] ?? ''),
   ),
   GoRoute(
     path: '/reset-password',
-    builder: (context, state) {
-      // Extract parameters from both query and fragment
-      final params = <String, String>{};
-      params.addAll(state.uri.queryParameters);
-
-      // Parse fragment parameters (Supabase uses fragments)
-      if (state.uri.fragment.isNotEmpty) {
-        final fragmentParts = state.uri.fragment.split('&');
-        for (final part in fragmentParts) {
-          final keyValue = part.split('=');
-          if (keyValue.length == 2) {
-            params[keyValue[0]] = Uri.decodeComponent(keyValue[1]);
-          }
-        }
-      }
-
-      final accessToken = params['access_token'];
-      final refreshToken = params['refresh_token'];
-
-      return ResetPasswordScreen(
-        accessToken: accessToken,
-        refreshToken: refreshToken,
-      );
-    },
+    // The session this screen needs was opened before getting here: by the code screen, or by a link that reached the app.
+    builder: (context, state) => const ResetPasswordScreen(),
+  ),
+  GoRoute(
+    path: setupStepsPath,
+    builder: (context, state) => const SetupStepsScreen(),
   ),
   GoRoute(
     path: '/home',
@@ -343,7 +338,8 @@ final List<RouteBase> appRoutes = [
     path: '/tickets/:id',
     builder: (context, state) => TicketScreen(orderId: state.pathParameters['id']!),
   ),
-  // Social: profiles, following, blocking. Every screen asks first whether BottlesUp has switched social on.
+  // Social: profiles, following, blocking. Every screen asks first whether BottlesUp has switched social on and whether the person is old
+  // enough: most do it themselves (ActorGate, the setup screens); the rest are wrapped in SocialAgeGate here.
   GoRoute(path: '/me/setup', builder: (context, state) => const SocialSetupScreen()),
   GoRoute(path: '/me/business/new', builder: (context, state) => const BusinessProfileScreen()),
   GoRoute(path: '/me/business/:id/edit', builder: (context, state) => BusinessProfileScreen(profileId: state.pathParameters['id']!)),
@@ -380,15 +376,15 @@ final List<RouteBase> appRoutes = [
   GoRoute(path: '/me/hiring', builder: (context, state) => const HiringRequestsScreen()),
   GoRoute(path: '/me/pro-requests', builder: (context, state) => const HiringRequestsScreen(asProvider: true)),
   GoRoute(path: '/me/services', builder: (context, state) => const ProServicesScreen()),
-  GoRoute(path: '/pros/:id/request', builder: (context, state) => ProRequestFormScreen(providerId: state.pathParameters['id']!)),
-  GoRoute(path: '/hiring/bookings/:id', builder: (context, state) => HiringBookingScreen(bookingId: state.pathParameters['id']!)),
-  GoRoute(path: '/hiring/:id', builder: (context, state) => HiringRequestScreen(requestId: state.pathParameters['id']!)),
+  GoRoute(path: '/pros/:id/request', builder: (context, state) => SocialAgeGate(child: ProRequestFormScreen(providerId: state.pathParameters['id']!))),
+  GoRoute(path: '/hiring/bookings/:id', builder: (context, state) => SocialAgeGate(child: HiringBookingScreen(bookingId: state.pathParameters['id']!))),
+  GoRoute(path: '/hiring/:id', builder: (context, state) => SocialAgeGate(child: HiringRequestScreen(requestId: state.pathParameters['id']!))),
   // Teams, asking a venue to host an event, and the shared workspace of a hire. A hire is opened as the group's or the venue's profile (`as`).
   GoRoute(path: '/me/team', builder: (context, state) => const TeamScreen()),
   GoRoute(path: '/me/hires', builder: (context, state) => const HiresScreen()),
   GoRoute(path: '/me/hire-requests', builder: (context, state) => const HiresScreen(asVenue: true)),
   GoRoute(path: '/venues/:id/host', builder: (context, state) => HireFormScreen(venueId: state.pathParameters['id']!)),
-  GoRoute(path: '/hires/:id', builder: (context, state) => HireScreen(hireId: state.pathParameters['id']!, actorId: state.uri.queryParameters['as'])),
+  GoRoute(path: '/hires/:id', builder: (context, state) => SocialAgeGate(child: HireScreen(hireId: state.pathParameters['id']!, actorId: state.uri.queryParameters['as']))),
   // Subscriptions, referrals, tips and earnings.
   GoRoute(path: '/me/subscription', builder: (context, state) => const SubscriptionScreen()),
   GoRoute(path: '/me/earnings', builder: (context, state) => const EarningsScreen()),
@@ -399,11 +395,11 @@ final List<RouteBase> appRoutes = [
   GoRoute(path: '/jobs', builder: (context, state) => const OpportunitiesScreen()),
   GoRoute(path: '/jobs/:id', builder: (context, state) => JobScreen(jobId: state.pathParameters['id']!)),
   GoRoute(path: '/me/jobs', builder: (context, state) => const MyJobsScreen()),
-  GoRoute(path: '/me/jobs/new', builder: (context, state) => JobFormScreen(asId: state.uri.queryParameters['as'] ?? '')),
-  GoRoute(path: '/me/jobs/:id/edit', builder: (context, state) => JobFormScreen(asId: state.uri.queryParameters['as'] ?? '', jobId: state.pathParameters['id'])),
-  GoRoute(path: '/me/jobs/:id/applications', builder: (context, state) => JobApplicationsScreen(jobId: state.pathParameters['id']!, asId: state.uri.queryParameters['as'] ?? '')),
+  GoRoute(path: '/me/jobs/new', builder: (context, state) => SocialAgeGate(child: JobFormScreen(asId: state.uri.queryParameters['as'] ?? ''))),
+  GoRoute(path: '/me/jobs/:id/edit', builder: (context, state) => SocialAgeGate(child: JobFormScreen(asId: state.uri.queryParameters['as'] ?? '', jobId: state.pathParameters['id']))),
+  GoRoute(path: '/me/jobs/:id/applications', builder: (context, state) => SocialAgeGate(child: JobApplicationsScreen(jobId: state.pathParameters['id']!, asId: state.uri.queryParameters['as'] ?? ''))),
   GoRoute(path: '/me/applications', builder: (context, state) => const MyApplicationsScreen()),
-  GoRoute(path: '/explore', builder: (context, state) => const ExploreScreen()),
+  GoRoute(path: '/explore', builder: (context, state) => const SocialAgeGate(child: ExploreScreen())),
   GoRoute(path: '/explore/professionals', builder: (context, state) => const ProfessionalsScreen()),
   GoRoute(
     path: '/reviews/:kind/:id',

@@ -81,7 +81,7 @@ DateTime? dateFromIso(Object? value) {
 
 /// What the app knows about a customer's profile: the saved row, and the e-mail the sign-in itself gave.
 class ProfileDetails {
-  const ProfileDetails({this.exists = false, this.name, this.email, this.phone, this.dateOfBirth, this.sessionEmail, this.sessionName});
+  const ProfileDetails({this.exists = false, this.name, this.email, this.phone, this.dateOfBirth, this.username, this.sessionEmail, this.sessionName});
 
   /// Whether a row in `profiles` exists at all (many accounts, made by Apple, Google or a phone number, have none).
   final bool exists;
@@ -89,6 +89,13 @@ class ProfileDetails {
   final String? email;
   final String? phone;
   final DateTime? dateOfBirth;
+
+  /// The username (the handle other people find this person by), or null when none has been chosen yet.
+  final String? username;
+
+  /// Whether the "Finish your profile" screen should ask for a username: none has been chosen. This is only about what that screen shows. A missing username never keeps anyone out
+  /// of the app (see [ProfileGaps]): accounts that already exist are not stopped at the gate for it.
+  bool get needsUsername => (username ?? '').trim().isEmpty;
 
   /// The e-mail and name the sign-in gave (Apple's may be a private relay address; a phone sign-up has none).
   final String? sessionEmail;
@@ -104,7 +111,8 @@ class ProfileDetails {
   }
 }
 
-/// What is still missing before a profile counts as complete: an e-mail, a phone number, and a date of birth that makes the person old enough.
+/// What is still missing before a profile counts as complete: an e-mail, a phone number, and a date of birth that makes the person old enough. The username is deliberately not
+/// here: it is asked for on the same screen when that screen is shown, but it is never a reason to show the screen to someone who is otherwise complete.
 class ProfileGaps {
   const ProfileGaps({required this.email, required this.phone, required this.dateOfBirth});
 

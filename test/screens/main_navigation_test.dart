@@ -54,20 +54,36 @@ void main() {
   }
 
   group('with social switched off', () {
-    testWidgets('the original four tabs, as before', (tester) async {
+    // Only the built places: see test/design/classic_shell_design_test.dart for what is on each.
+    testWidgets('four tabs: Home, Explore, My Night and Profile (no Create or Inbox until they are built)', (tester) async {
       await open(tester);
-      for (final label in ['Events', 'Tables', 'Bookings', 'Profile']) {
-        expect(find.byKey(Key('nav-${label.toLowerCase()}')), findsOneWidget, reason: label);
+      for (final label in ['home', 'explore', 'my night', 'profile']) {
+        expect(find.byKey(Key('nav-$label')), findsOneWidget, reason: label);
       }
-      expect(find.byKey(const Key('nav-home')), findsNothing);
-      expect(find.byKey(const Key('nav-create')), findsNothing);
+      for (final gone in ['create', 'inbox', 'events', 'tables', 'bookings']) {
+        expect(find.byKey(Key('nav-$gone')), findsNothing, reason: gone);
+      }
+      expect(find.byKey(const Key('home-list')), findsOneWidget);
       expect(find.byKey(const Key('social-pages')), findsNothing);
+    });
+
+    testWidgets('Profile also lists the bookings, and the place is called My Night, not Bookings', (tester) async {
+      await open(tester);
+      await tester.tap(find.byKey(const Key('nav-profile')));
+      await settleCalls(tester);
+      final row = find.byKey(const Key('profile-my-bookings'));
+      await tester.ensureVisible(row);
+      expect(find.descendant(of: row, matching: find.text('My Night')), findsOneWidget);
+      expect(find.text('My bookings'), findsNothing);
+      expect(find.text('Bookings'), findsNothing);
     });
 
     testWidgets('a failed read of the switches is the same four tabs', (tester) async {
       site.rpcs['site_features'] = (_) => (status: 500, body: {'message': 'boom'});
       await open(tester);
-      expect(find.byKey(const Key('nav-events')), findsOneWidget);
+      expect(find.byKey(const Key('nav-home')), findsOneWidget);
+      expect(find.byKey(const Key('nav-explore')), findsOneWidget);
+      expect(find.byKey(const Key('home-list')), findsOneWidget);
     });
   });
 
@@ -196,9 +212,9 @@ void main() {
       await tester.tap(find.byKey(const Key('open-bookings')));
       await tester.pumpAndSettle();
       expect(path(router), '/me/bookings');
-      expect(find.text('Tickets and bookings'), findsOneWidget);
+      expect(find.text('My Night'), findsOneWidget);
       expect(find.byKey(const Key('bookings-segments')), findsOneWidget);
-      expect(find.text('Bookings'), findsNothing, reason: 'the page has its own title, not the tab\'s big heading');
+      expect(find.byKey(const Key('my-night-heading')), findsNothing, reason: 'the page has its own title, not the tab\'s big heading');
     });
 
     testWidgets('a business profile gets the line between this app and BottlesUp Business, and a way there', (tester) async {

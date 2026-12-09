@@ -1,3 +1,4 @@
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,7 +9,6 @@ import '../../../site/models/social_profile.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../../site/rules/post_rules.dart';
 import '../../../site/site_error.dart';
-import '../widgets/post_widgets.dart';
 import '../widgets/profile_widgets.dart';
 
 /// The Members Only list: people you chose, who also follow you, and who can see your Members Only posts and stories. Taking someone off ends their access at once; nobody is told
@@ -83,7 +83,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                       Container(
                         margin: const EdgeInsets.all(16),
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(color: membersOnlyColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                        decoration: BoxDecoration(color: context.bu.orange.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
                         child: Text('${members.length} of $maxMembers members. Members see your Members Only posts and stories, marked with an orange ring. They are never told they were added or removed.', key: const Key('members-explainer')),
                       ),
                       if (members.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No members yet. Add people who follow you.', key: Key('no-members')))),

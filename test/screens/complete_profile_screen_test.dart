@@ -20,6 +20,7 @@ void main() {
 
   setUp(() async {
     site = FakeWebsite();
+    site.rpcs['handle_available'] = (b) => ok(b['p_handle'] != 'taken.name' && b['p_handle'] != 'admin');
     await site.signIn(id: 'u1', email: 'dana@example.com', metadata: {'name': 'Dana Lee'});
     authEvents = StreamController<Object?>.broadcast();
     gate = ProfileGate(currentUserId: () => 'u1', authChanges: authEvents.stream, isComplete: () async => false);
@@ -30,7 +31,8 @@ void main() {
     await authEvents.close();
   });
 
-  Map<String, dynamic> row({String? email = 'dana@example.com', String? phone, String? dob}) => {'name': 'Dana Lee', 'email': email, 'phone_number': phone, 'date_of_birth': dob};
+  // An account that already has a username (every account made before the username was asked for), so that the screen asks for the three details only. The tests of the username say so.
+  Map<String, dynamic> row({String? email = 'dana@example.com', String? phone, String? dob, String? username = 'dana.lee'}) => {'name': 'Dana Lee', 'email': email, 'phone_number': phone, 'date_of_birth': dob, 'username': username};
 
   Future<GoRouter> open(WidgetTester tester, {String? redirect, Size size = const Size(800, 2200), String initial = '/complete-profile'}) async {
     tester.view.physicalSize = size;
@@ -81,7 +83,8 @@ void main() {
   testWidgets('asks for the three details, with the e-mail of the sign-in already filled in and locked', (tester) async {
     site.tables['profiles'] = [row()];
     await withClock(Clock.fixed(today), () => open(tester));
-    expect(text(tester, 'cp-title'), 'Complete your profile');
+    expect(text(tester, 'cp-title'), 'Finish your profile');
+    expect(find.byKey(const Key('cp-username')), findsNothing, reason: 'a person who has a username is not asked for one');
     expect(fieldText(tester, 'cp-email'), 'dana@example.com');
     expect(tester.widget<TextFormField>(find.byKey(const Key('cp-email'))).enabled, isTrue);
     expect(find.text('From your sign-in'), findsOneWidget);
@@ -191,6 +194,7 @@ void main() {
       await open(tester);
       expect(fieldText(tester, 'cp-email'), '');
       expect(find.text('From your sign-in'), findsNothing);
+      await tester.enterText(find.byKey(const Key('cp-username')), 'sam.lee');
       await tester.enterText(find.byKey(const Key('cp-email')), 'not an address');
       await tester.enterText(find.byKey(const Key('cp-phone')), '4165550100');
       await pickYear(tester, 1995);
@@ -201,7 +205,7 @@ void main() {
       await tester.enterText(find.byKey(const Key('cp-email')), 'sam@example.com');
       await tapKey(tester, 'cp-save');
       final write = site.forTable('profiles').singleWhere((r) => r.method == 'POST').body as Map;
-      expect((write['id'], write['email'], write['name'], write['phone_number'], write['date_of_birth']), ('u2', 'sam@example.com', 'sam', '+14165550100', '1995-10-29'));
+      expect((write['id'], write['email'], write['name'], write['phone_number'], write['date_of_birth'], write['username']), ('u2', 'sam@example.com', 'sam', '+14165550100', '1995-10-29', 'sam.lee'));
       expect(find.byKey(const Key('home')), findsOneWidget);
     });
   });
@@ -286,5 +290,161 @@ void main() {
     site.tables['profiles'] = [row()];
     await tapKey(tester, 'cp-retry');
     expect(find.byKey(const Key('cp-title')), findsOneWidget);
+  });
+  group('the username', () {
+    Future<void> fillRest(WidgetTester tester) async {
+      await tester.enterText(find.byKey(const Key('cp-phone')), '4165550100');
+      await pickYear(tester, 1995);
+    }
+
+    // The username is written with the rest, in the one update (or in the new row).
+    Map<String, dynamic> write() => site.forTable('profiles').singleWhere((r) => r.method == 'PATCH' || r.method == 'POST').body as Map<String, dynamic>;
+
+    testWidgets('a person with no username is asked for one, first, and told why', (tester) async {
+      site.tables['profiles'] = [row(username: null)];
+      await withClock(Clock.fixed(today), () => open(tester));
+      expect(text(tester, 'cp-title'), 'Finish your profile');
+      expect(find.byKey(const Key('cp-username')), findsOneWidget);
+      expect(text(tester, 'cp-intro'), startsWith('Choose a username'));
+      // Above the e-mail.
+      expect(tester.getTopLeft(find.byKey(const Key('cp-username'))).dy, lessThan(tester.getTopLeft(find.byKey(const Key('cp-email'))).dy));
+    });
+
+    testWidgets('a person who has one is not asked, and the one they have is not touched', (tester) async {
+      site.tables['profiles'] = [row()];
+      await withClock(Clock.fixed(today), () async {
+        await open(tester);
+        expect(find.byKey(const Key('cp-username')), findsNothing);
+        expect(text(tester, 'cp-intro'), startsWith('Venues use these'));
+        await fillRest(tester);
+        await tapKey(tester, 'cp-save');
+        expect(write().containsKey('username'), isFalse);
+        expect(site.forRpc('handle_available'), isEmpty);
+      });
+    });
+
+    testWidgets('nothing is saved without a username, and the sentence says to choose one', (tester) async {
+      site.tables['profiles'] = [row(username: null)];
+      await withClock(Clock.fixed(today), () async {
+        await open(tester);
+        await fillRest(tester);
+        await tapKey(tester, 'cp-save');
+        expect(find.text('Choose a username.'), findsOneWidget);
+        expect(site.forTable('profiles').where((r) => r.method != 'GET'), isEmpty);
+        expect(find.byKey(const Key('home')), findsNothing);
+      });
+    });
+
+    testWidgets('a name that cannot be one is refused in a sentence, before anything is asked of the website', (tester) async {
+      site.tables['profiles'] = [row(username: null)];
+      await withClock(Clock.fixed(today), () async {
+        await open(tester);
+        await fillRest(tester);
+        await tester.enterText(find.byKey(const Key('cp-username')), 'ab');
+        await tapKey(tester, 'cp-save');
+        expect(find.text('A username needs at least 3 characters.'), findsWidgets);
+        await tester.enterText(find.byKey(const Key('cp-username')), 'dana lee!');
+        await tapKey(tester, 'cp-save');
+        expect(find.text('Use only letters, numbers, dots and underscores.'), findsWidgets);
+        expect(site.forTable('profiles').where((r) => r.method != 'GET'), isEmpty);
+        expect(site.forRpc('handle_available').where((r) => r.body['p_handle'] == 'dana lee!'), isEmpty);
+      });
+    });
+
+    testWidgets('a name someone else has says so and saves nothing', (tester) async {
+      site.tables['profiles'] = [row(username: null)];
+      await withClock(Clock.fixed(today), () async {
+        await open(tester);
+        await fillRest(tester);
+        await tester.enterText(find.byKey(const Key('cp-username')), 'taken.name');
+        await tapKey(tester, 'cp-save');
+        expect(text(tester, 'cp-error'), 'That username is not available. Try another one.');
+        expect(site.forTable('profiles').where((r) => r.method != 'GET'), isEmpty);
+        expect(find.byKey(const Key('home')), findsNothing);
+        expect(gate.state, isNot(ProfileGateState.complete));
+        expect(fieldText(tester, 'cp-phone'), '4165550100');
+      });
+    });
+
+    testWidgets('a reserved name is refused', (tester) async {
+      site.tables['profiles'] = [row(username: null)];
+      await withClock(Clock.fixed(today), () async {
+        await open(tester);
+        await fillRest(tester);
+        await tester.enterText(find.byKey(const Key('cp-username')), 'admin');
+        await tapKey(tester, 'cp-save');
+        expect(find.text('That username is not available.'), findsWidgets);
+        expect(site.forTable('profiles').where((r) => r.method != 'GET'), isEmpty);
+      });
+    });
+
+    testWidgets('a free name is checked as it is typed, and saved in lower case with the other details', (tester) async {
+      site.tables['profiles'] = [row(username: null)];
+      await withClock(Clock.fixed(today), () async {
+        await open(tester);
+        await fillRest(tester);
+        await tester.enterText(find.byKey(const Key('cp-username')), ' Dana.Lee_1 ');
+        await tester.pump(const Duration(milliseconds: 500));
+        await settleCalls(tester);
+        expect(find.text('Available'), findsOneWidget);
+        await tapKey(tester, 'cp-save');
+        expect(write(), {'phone_number': '+14165550100', 'date_of_birth': '1995-10-29', 'age': 31, 'username': 'dana.lee_1'});
+        expect(site.forRpc('handle_available').last.body['p_handle'], 'dana.lee_1');
+        expect(find.byKey(const Key('home')), findsOneWidget);
+        expect(gate.state, ProfileGateState.complete);
+      });
+    });
+
+    testWidgets('a person with no row at all gets the row made with the username in it', (tester) async {
+      await site.signIn(id: 'u2', email: null);
+      site.tables['profiles'] = [];
+      await withClock(Clock.fixed(today), () async {
+        await open(tester);
+        await tester.enterText(find.byKey(const Key('cp-username')), 'sam.lee');
+        await tester.enterText(find.byKey(const Key('cp-email')), 'sam@example.com');
+        await fillRest(tester);
+        await tapKey(tester, 'cp-save');
+        expect((write()['id'], write()['username']), ('u2', 'sam.lee'));
+        expect(find.byKey(const Key('home')), findsOneWidget);
+      });
+    });
+
+    testWidgets('two people choosing the same name at once: the database says so after the check passed, and the form stays', (tester) async {
+      site.tables['profiles'] = [row(username: null)];
+      site.tableErrors['PATCH profiles'] = (status: 409, body: {'code': '23505', 'message': 'duplicate key value violates unique constraint "profiles_username_unique"'});
+      await withClock(Clock.fixed(today), () async {
+        await open(tester);
+        await fillRest(tester);
+        await tester.enterText(find.byKey(const Key('cp-username')), 'dana.lee');
+        await tapKey(tester, 'cp-save');
+        expect(text(tester, 'cp-error'), 'That username is not available. Try another one.');
+        expect(find.byKey(const Key('home')), findsNothing);
+        expect(fieldText(tester, 'cp-username'), 'dana.lee');
+      });
+    });
+
+    testWidgets('when the name cannot be checked (no connection) the sentence says so and nothing is saved', (tester) async {
+      site.tables['profiles'] = [row(username: null)];
+      site.rpcs['handle_available'] = (_) => (status: 500, body: {'message': 'boom'});
+      await withClock(Clock.fixed(today), () async {
+        await open(tester);
+        await fillRest(tester);
+        await tester.enterText(find.byKey(const Key('cp-username')), 'dana.lee');
+        await tester.pump(const Duration(milliseconds: 500));
+        await settleCalls(tester);
+        await tapKey(tester, 'cp-save');
+        expect(text(tester, 'cp-error'), 'We could not check that username. Check your connection and try again.');
+        expect(site.forTable('profiles').where((r) => r.method != 'GET'), isEmpty);
+      });
+    });
+
+    testWidgets('a complete account with no username is never stopped: the form is not shown for the username alone', (tester) async {
+      site.tables['profiles'] = [row(phone: '+14165550100', dob: '1990-06-15', username: null)];
+      await withClock(Clock.fixed(today), () => open(tester));
+      expect(find.byKey(const Key('home')), findsOneWidget);
+      expect(find.byKey(const Key('cp-title')), findsNothing);
+      expect(gate.state, ProfileGateState.complete);
+      expect(site.forTable('profiles').where((r) => r.method != 'GET'), isEmpty);
+    });
   });
 }

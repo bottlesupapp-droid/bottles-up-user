@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,10 +10,14 @@ import '../../../site/site_error.dart';
 
 /// A username box that says, as the person types, whether the name is taken. The website has the last word when the form is saved.
 class UsernameField extends ConsumerStatefulWidget {
-  const UsernameField({super.key, required this.controller, this.fieldKey = const Key('username-field')});
+  const UsernameField({super.key, required this.controller, this.fieldKey = const Key('username-field'), this.validator, this.enabled = true});
 
   final TextEditingController controller;
   final Key fieldKey;
+
+  /// Runs when the form around the box is validated (a box inside a form that must be filled in).
+  final FormFieldValidator<String>? validator;
+  final bool enabled;
 
   @override
   ConsumerState<UsernameField> createState() => _UsernameFieldState();
@@ -69,6 +74,8 @@ class _UsernameFieldState extends ConsumerState<UsernameField> {
     return TextFormField(
       key: widget.fieldKey,
       controller: widget.controller,
+      enabled: widget.enabled,
+      validator: widget.validator,
       autocorrect: false,
       enableSuggestions: false,
       textInputAction: TextInputAction.next,
@@ -78,7 +85,7 @@ class _UsernameFieldState extends ConsumerState<UsernameField> {
         prefixText: '@',
         counterText: '',
         helperText: _checking ? 'Checking...' : _message,
-        helperStyle: TextStyle(color: _good ? Colors.green.shade700 : (_message != null && !_checking ? theme.colorScheme.error : null)),
+        helperStyle: TextStyle(color: _good ? context.bu.green : (_message != null && !_checking ? theme.colorScheme.error : null)),
       ),
       onChanged: _changed,
     );

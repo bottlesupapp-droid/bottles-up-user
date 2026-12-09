@@ -1,4 +1,5 @@
 import 'package:bottles_up_user/features/social/widgets/social_entry_card.dart';
+import 'package:bottles_up_user/site/models/inbox.dart';
 import 'package:bottles_up_user/site/providers/site_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,11 +11,18 @@ import '../support/pump_social.dart';
 void main() {
   late FakeWebsite site;
   late Map<String, bool> prefs;
+  late String from;
 
   setUp(() {
     site = FakeWebsite();
     prefs = {for (final k in ['follow', 'follow_request', 'follow_accepted', 'like', 'comment', 'reply', 'tag', 'review_reply']) k: true};
     site.rpcs['notification_prefs'] = (_) => ok(prefs);
+    from = 'everyone';
+    site.rpcs['dm_privacy'] = (_) => ok({'who': from});
+    site.rpcs['dm_privacy_set'] = (b) {
+      from = b['p_who'] as String;
+      return ok({'who': from});
+    };
     site.rpcs['notification_prefs_set'] = (b) {
       for (final k in (b['p_kinds'] as List)) {
         prefs[k as String] = b['p_enabled'] as bool;
@@ -26,6 +34,70 @@ void main() {
   const on = {'social': true, 'inbox': true, 'members_only': true};
   String path(GoRouter r) => r.routerDelegate.currentConfiguration.last.matchedLocation;
   bool switchOn(WidgetTester tester, String key) => tester.widget<SwitchListTile>(find.byKey(Key(key))).value;
+
+  group('who can message me', () {
+    MessagesFrom? chosen(WidgetTester tester) => tester.widget<RadioGroup<MessagesFrom>>(find.byType(RadioGroup<MessagesFrom>)).groupValue;
+    Future<void> choose(WidgetTester tester, String name) async {
+      await tester.ensureVisible(find.byKey(Key('messages-from-$name')));
+      await tester.tap(find.byKey(Key('messages-from-$name')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows the three choices, with the one the website holds picked', (tester) async {
+      from = 'following';
+      await openSocial(tester, site, '/me/settings', features: on);
+      expect(find.text('Who can message me'), findsOneWidget);
+      for (final label in ['Everyone', 'People I follow', 'Nobody']) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      expect(chosen(tester), MessagesFrom.following);
+      expect(find.text('Conversations you have already accepted carry on.'), findsOneWidget);
+      expect(site.forRpc('dm_privacy').single.body, {'p_actor': 'me'});
+    });
+
+    testWidgets('choosing sends the website its own word, and shows what it answered', (tester) async {
+      await openSocial(tester, site, '/me/settings', features: on);
+      await choose(tester, 'nobody');
+      expect(site.forRpc('dm_privacy_set').single.body, {'p_actor': 'me', 'p_who': 'nobody'});
+      expect(chosen(tester), MessagesFrom.nobody);
+      await choose(tester, 'following');
+      expect(site.forRpc('dm_privacy_set').last.body['p_who'], 'following');
+      expect(chosen(tester), MessagesFrom.following);
+    });
+
+    testWidgets('choosing what is already chosen sends nothing', (tester) async {
+      await openSocial(tester, site, '/me/settings', features: on);
+      await choose(tester, 'everyone');
+      expect(site.forRpc('dm_privacy_set'), isEmpty);
+    });
+
+    testWidgets('a refusal is shown and the choice stays as it was', (tester) async {
+      site.rpcs['dm_privacy_set'] = (_) => raised('Choose who can message you.');
+      await openSocial(tester, site, '/me/settings', features: on);
+      await choose(tester, 'nobody');
+      expect(find.text('Choose who can message you.'), findsOneWidget);
+      expect(chosen(tester), MessagesFrom.everyone);
+    });
+
+    testWidgets('a setting that will not load says so, and picks nothing for the person', (tester) async {
+      site.rpcs['dm_privacy'] = (_) => ok({'who': 'friends'});
+      await openSocial(tester, site, '/me/settings', features: on);
+      expect(find.text('We could not read your message settings. Try again in a moment.'), findsOneWidget);
+      expect(find.byType(RadioGroup<MessagesFrom>), findsNothing);
+    });
+
+    testWidgets('not shown, nor asked for, while messages are switched off', (tester) async {
+      await openSocial(tester, site, '/me/settings', features: const {'social': true});
+      expect(find.text('Who can message me'), findsNothing);
+      expect(site.forRpc('dm_privacy'), isEmpty);
+    });
+
+    testWidgets('a business profile has no such setting', (tester) async {
+      await openSocial(tester, site, '/me/settings', features: on, mine: [myPersonal(), myBusiness()], overrides: [selectedProfileIdProvider.overrideWith((ref) => 'biz')]);
+      expect(find.text('Who can message me'), findsNothing);
+      expect(site.forRpc('dm_privacy'), isEmpty);
+    });
+  });
 
   group('notifications', () {
     testWidgets('every group starts on and says what it covers', (tester) async {

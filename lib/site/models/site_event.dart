@@ -78,6 +78,33 @@ TicketTier? parseTicketTier(Map<String, dynamic> row, {String? eventId}) {
   );
 }
 
+/// One line of "Your night": a time of day ("22:00") and what happens then.
+class NightLine {
+  const NightLine({required this.time, required this.title});
+
+  final String time;
+  final String title;
+}
+
+/// What an event page shows beyond the event itself. See SiteEventsService.extras.
+class EventExtras {
+  const EventExtras({this.houseRules = const [], this.night = const []});
+
+  final List<String> houseRules;
+
+  /// The night in the organizer's order (it runs past midnight, so it is not sorted by the clock).
+  final List<NightLine> night;
+}
+
+EventExtras parseEventExtras(Map<String, dynamic> row) => EventExtras(
+      houseRules: _texts(row['house_rules']),
+      night: [
+        if (row['itinerary'] case final List lines)
+          for (final l in lines)
+            if (l is Map && _text(l['time']) != null && _text(l['title']) != null) NightLine(time: _text(l['time'])!, title: _text(l['title'])!),
+      ],
+    );
+
 /// A published event (`site_events`) with its ticket types.
 class SiteEvent {
   const SiteEvent({

@@ -1,15 +1,18 @@
-import 'dart:io';
+import 'dart:typed_data';
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 import 'package:bottles_up_user/features/profile/logic/profile_completion.dart';
+import 'package:bottles_up_user/features/profile/widgets/choose_photo.dart';
 import 'package:bottles_up_user/features/profile/widgets/date_of_birth_field.dart';
+import 'package:bottles_up_user/features/profile/widgets/profile_avatar.dart';
+import 'package:bottles_up_user/site/providers/site_providers.dart';
+import 'package:bottles_up_user/site/site_error.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:go_router/go_router.dart';
-import '../../../features/auth/providers/auth_provider.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -23,12 +26,20 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _cityController = TextEditingController();
   DateTime? _dateOfBirth;
   
   bool _isLoading = false;
-  bool _isUploadingImage = false;
-  File? _selectedImage;
+
+  /// A picture chosen but not saved yet.
+  Uint8List? _newPhoto;
+
+  /// "Remove photo" was tapped and not saved yet.
+  bool _removePhoto = false;
   String? _currentAvatarUrl;
+
+  /// False until the saved profile has been read.
+  bool _profileRead = false;
 
   @override
   void initState() {
@@ -41,236 +52,116 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _nameController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
+    _cityController.dispose();
     super.dispose();
   }
 
   Future<void> _loadUserProfile() async {
-    final authState = ref.read(authStateProvider);
-    await authState.maybeMap(
-      authenticated: (state) async {
-        final user = state.user;
-        
-        // Load data from auth metadata first
-        _nameController.text = user.userMetadata?['name'] ?? '';
-        _emailController.text = user.email ?? '';
-        _currentAvatarUrl = user.userMetadata?['avatar_url'];
-        
-        // Then load additional data from profiles table
-        try {
-          final profileData = await Supabase.instance.client
-              .from('profiles')
-              .select('name, phone_number, date_of_birth, avatar_url')
-              .eq('id', user.id)
-              .maybeSingle();
-              
-          if (profileData != null && mounted) {
-            setState(() {
-              _nameController.text = profileData['name'] ?? _nameController.text;
-              _phoneController.text = profileData['phone_number'] ?? '';
-              _dateOfBirth = dateFromIso(profileData['date_of_birth']);
-              _currentAvatarUrl = profileData['avatar_url'] ?? _currentAvatarUrl;
-            });
-          }
-        } catch (e) {
-          debugPrint('Error loading profile: $e');
-        }
-      },
-      orElse: () {},
-    );
+    final db = ref.read(siteClientProvider);
+    final user = db.auth.currentUser;
+    if (user == null) return;
+
+    // Load data from auth metadata first
+    _nameController.text = user.userMetadata?['name'] ?? '';
+    _emailController.text = user.email ?? '';
+    _currentAvatarUrl = user.userMetadata?['avatar_url'];
+
+    // Then load additional data from profiles table
+    try {
+      final profileData = await db.from('profiles').select('name, phone_number, date_of_birth, avatar_url, city').eq('id', user.id).maybeSingle();
+      if (!mounted) return;
+      setState(() {
+        _profileRead = true;
+        if (profileData == null) return;
+        _nameController.text = profileData['name'] ?? _nameController.text;
+        _phoneController.text = profileData['phone_number'] ?? '';
+        _cityController.text = profileData['city'] ?? '';
+        _dateOfBirth = dateFromIso(profileData['date_of_birth']);
+        _currentAvatarUrl = profileData['avatar_url'] ?? _currentAvatarUrl;
+      });
+    } catch (e) {
+      logProblem('load profile', e);
+    }
   }
 
   Future<void> _pickImage() async {
     try {
-      final ImagePicker picker = ImagePicker();
-      final XFile? image = await picker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 512,
-        maxHeight: 512,
-        imageQuality: 80,
-      );
-      
-      if (image != null) {
+      final photo = await chooseSquarePhoto(context, ref);
+      if (photo != null && mounted) {
         setState(() {
-          _selectedImage = File(image.path);
+          _newPhoto = photo;
+          _removePhoto = false;
         });
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error picking image: $e')),
-        );
-      }
+      logProblem('pick photo', e);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('We could not open your photos.')));
     }
-  }
-
-  Future<String?> _uploadImage(File imageFile) async {
-    final authState = ref.read(authStateProvider);
-    return await authState.maybeMap(
-      authenticated: (state) async {
-        try {
-          setState(() {
-            _isUploadingImage = true;
-          });
-
-          final userId = state.user.id;
-          final fileName = 'avatar_${DateTime.now().millisecondsSinceEpoch}.jpg';
-          final filePath = 'profiles/users/$userId/$fileName';
-
-          debugPrint('Starting image upload...');
-          debugPrint('User ID: $userId');
-          debugPrint('File path: $filePath');
-          debugPrint('File size: ${await imageFile.length()} bytes');
-
-          // Check if file exists and is readable
-          if (!await imageFile.exists()) {
-            throw Exception('Image file does not exist');
-          }
-
-          // Delete old avatar if exists
-          if (_currentAvatarUrl != null) {
-            try {
-              final uri = Uri.parse(_currentAvatarUrl!);
-              final segments = uri.pathSegments;
-              final mediaIdx = segments.indexOf('media');
-              if (mediaIdx != -1) {
-                final oldPath = segments.sublist(mediaIdx + 1).join('/');
-                debugPrint('Deleting old avatar: $oldPath');
-                await Supabase.instance.client.storage
-                    .from('media')
-                    .remove([oldPath]);
-              }
-            } catch (e) {
-              debugPrint('Error deleting old avatar: $e');
-            }
-          }
-
-          // Upload new image
-          debugPrint('Uploading new image...');
-          final uploadResult = await Supabase.instance.client.storage
-              .from('media')
-              .upload(
-                filePath,
-                imageFile,
-                fileOptions: const FileOptions(
-                  cacheControl: '3600',
-                  upsert: true,
-                ),
-              );
-
-          debugPrint('Upload successful: $uploadResult');
-
-          // Get public URL
-          final publicUrl = Supabase.instance.client.storage
-              .from('media')
-              .getPublicUrl(filePath);
-
-          debugPrint('Public URL: $publicUrl');
-          return publicUrl;
-        } catch (e) {
-          debugPrint('Upload error: $e');
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Error uploading image: $e'),
-                backgroundColor: Colors.red,
-                duration: const Duration(seconds: 5),
-              ),
-            );
-          }
-          return null;
-        } finally {
-          setState(() {
-            _isUploadingImage = false;
-          });
-        }
-      },
-      orElse: () {
-        debugPrint('User not authenticated for image upload');
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Please log in to upload images'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-        return null;
-      },
-    );
   }
 
   Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) return;
+    final db = ref.read(siteClientProvider);
+    final user = db.auth.currentUser;
+    if (user == null) return;
 
     setState(() {
       _isLoading = true;
     });
 
+    final avatars = ref.read(avatarServiceProvider);
+    final before = _currentAvatarUrl;
     try {
-      final authState = ref.read(authStateProvider);
-      await authState.maybeMap(
-        authenticated: (state) async {
-          final userId = state.user.id;
-          String? avatarUrl = _currentAvatarUrl;
+      var avatarUrl = _removePhoto ? null : before;
+      if (_newPhoto != null) avatarUrl = await avatars.upload(_newPhoto!);
 
-          // Upload image if selected
-          if (_selectedImage != null) {
-            avatarUrl = await _uploadImage(_selectedImage!);
-            if (avatarUrl == null) return; // Upload failed
-          }
+      final phone = _phoneController.text.trim();
+      final city = _cityController.text.trim();
+      // Update profiles table. When the profile could not be read, an empty box does not mean "clear it", so it is left out.
+      await db.from('profiles').upsert({
+        'id': user.id,
+        'name': _nameController.text.trim(),
+        'email': _emailController.text.trim(),
+        if (_profileRead || phone.isNotEmpty) 'phone_number': phone.isEmpty ? null : phone,
+        if (_profileRead || city.isNotEmpty) 'city': city.isEmpty ? null : city,
+        'date_of_birth': dateToIso(_dateOfBirth!),
+        // The database works the age out from the date; sending it too keeps the row right where that trigger is not in place yet.
+        'age': ageOn(_dateOfBirth!, clock.now()),
+        if (_profileRead || avatarUrl != null || _removePhoto) 'avatar_url': avatarUrl,
+        'updated_at': DateTime.now().toIso8601String(),
+      });
 
-          // Update profiles table
-          await Supabase.instance.client
-              .from('profiles')
-              .upsert({
-                'id': userId,
-                'name': _nameController.text.trim(),
-                'email': _emailController.text.trim(),
-                'phone_number': _phoneController.text.trim().isEmpty 
-                    ? null 
-                    : _phoneController.text.trim(),
-                'date_of_birth': dateToIso(_dateOfBirth!),
-                // The database works the age out from the date; sending it too keeps the row right where that trigger is not in place yet.
-                'age': ageOn(_dateOfBirth!, clock.now()),
-                'avatar_url': avatarUrl,
-                'updated_at': DateTime.now().toIso8601String(),
-              });
+      // Update auth metadata
+      await db.auth.updateUser(UserAttributes(data: {'name': _nameController.text.trim(), 'avatar_url': avatarUrl}));
 
-          // Update auth metadata
-          await Supabase.instance.client.auth.updateUser(
-            UserAttributes(
-              data: {
-                'name': _nameController.text.trim(),
-                'avatar_url': avatarUrl,
-              },
-            ),
-          );
+      // Only now that nothing points at the old picture.
+      if (avatarUrl != before) await avatars.discard(before);
 
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Profile updated successfully!'),
-                backgroundColor: Colors.green,
-              ),
-            );
-            context.pop();
-          }
-        },
-        orElse: () {},
-      );
-    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error updating profile: $e'),
-            backgroundColor: Colors.red,
+            content: const Text('Profile updated successfully!'),
+            backgroundColor: context.bu.green,
+          ),
+        );
+        context.pop();
+      }
+    } catch (e) {
+      logProblem('save profile', e);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('We could not save your profile. Check your connection and try again.'),
+            backgroundColor: context.bu.red,
           ),
         );
       }
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -311,60 +202,50 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         width: 3,
                       ),
                     ),
-                    child: ClipOval(
-                      child: _selectedImage != null
-                          ? Image.file(
-                              _selectedImage!,
-                              fit: BoxFit.cover,
-                            )
-                          : _currentAvatarUrl != null
-                              ? Image.network(
-                                  _currentAvatarUrl!,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      const Icon(Iconsax.user, size: 60),
-                                )
-                              : Container(
-                                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                                  child: const Icon(Iconsax.user, size: 60),
-                                ),
-                    ),
+                    child: _newPhoto != null
+                        ? ClipOval(child: Image.memory(_newPhoto!, key: const Key('edit-new-photo'), fit: BoxFit.cover))
+                        : ProfileAvatar(url: _removePhoto ? null : _currentAvatarUrl, name: _nameController.text.isEmpty ? _emailController.text : _nameController.text, size: 114),
                   ),
                   Positioned(
                     bottom: 0,
                     right: 0,
                     child: GestureDetector(
-                      onTap: _isUploadingImage ? null : _pickImage,
+                      key: const Key('edit-choose-photo'),
+                      onTap: _isLoading ? null : _pickImage,
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary,
+                          color: context.bu.orange,
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: Theme.of(context).colorScheme.surface,
                             width: 2,
                           ),
                         ),
-                        child: _isUploadingImage
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(
-                                Iconsax.camera,
-                                color: Colors.white,
-                                size: 16,
-                              ),
+                        child: Icon(
+                          Iconsax.camera,
+                          color: context.bu.onOrange,
+                          size: 16,
+                        ),
                       ),
                     ),
                   ),
                 ],
               ),
             ),
+            if (_newPhoto != null || (!_removePhoto && (_currentAvatarUrl ?? '').isNotEmpty))
+              Center(
+                child: TextButton(
+                  key: const Key('edit-remove-photo'),
+                  onPressed: _isLoading
+                      ? null
+                      : () => setState(() {
+                            _newPhoto = null;
+                            _removePhoto = true;
+                          }),
+                  child: const Text('Remove photo'),
+                ),
+              ),
             const Gap(32),
 
             // Form Fields
@@ -424,6 +305,20 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             ),
             const Gap(16),
 
+            TextFormField(
+              key: const Key('edit-city'),
+              controller: _cityController,
+              maxLength: 80,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'City (Optional)',
+                counterText: '',
+                prefixIcon: Icon(Iconsax.location),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const Gap(16),
+
             // The age is worked out from the date of birth, so the two cannot disagree.
             DateOfBirthField(
               key: ValueKey(_dateOfBirth),
@@ -448,7 +343,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     const Gap(8),
                     const Text(
                       '• Your email cannot be changed here. Contact support if needed.\n'
-                      '• Profile picture is stored securely and only you can modify it.\n'
+                      '• Only you can change your picture; anyone with its web address can open it.\n'
                       '• All information is optional except your name.',
                       style: TextStyle(fontSize: 14),
                     ),

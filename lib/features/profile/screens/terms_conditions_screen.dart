@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
+
+import '../../../site/models/site_contact.dart';
+import '../../../site/providers/site_providers.dart';
+
+/// The day the words below last changed. Change it with the words, never by the clock.
+const String termsLastUpdated = 'December 7, 2026';
 
 class TermsConditionsScreen extends StatelessWidget {
   const TermsConditionsScreen({super.key});
@@ -27,7 +34,7 @@ class TermsConditionsScreen extends StatelessWidget {
             ),
             const Gap(8),
             Text(
-              'Last updated: ${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}',
+              'Last updated: $termsLastUpdated',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
               ),
@@ -176,13 +183,6 @@ class TermsConditionsScreen extends StatelessWidget {
               'We may terminate or suspend your account and access to the app at any time, with or without notice, for any reason, including violation of these Terms. Upon termination, your right to use the app ceases immediately.',
             ),
 
-            // Governing Law
-            _buildSection(
-              context,
-              'Governing Law',
-              'These Terms are governed by and construed in accordance with the laws of [Your Jurisdiction]. Any disputes arising from these Terms shall be resolved in the courts of [Your Jurisdiction].',
-            ),
-
             // Changes to Terms
             _buildSection(
               context,
@@ -191,7 +191,7 @@ class TermsConditionsScreen extends StatelessWidget {
             ),
 
             // Contact Information
-            _buildContactSection(context),
+            const _TermsContact(),
 
             const Gap(32),
           ],
@@ -221,9 +221,24 @@ class TermsConditionsScreen extends StatelessWidget {
       ],
     );
   }
+}
 
-  Widget _buildContactSection(BuildContext context) {
+/// How to ask about the Terms: only what the BottlesUp team has set in the CMS. With nothing set (or nothing loaded) there is no box at all, never a made-up address.
+class _TermsContact extends ConsumerWidget {
+  const _TermsContact();
+
+  Future<void> _open(BuildContext context, WidgetRef ref, Uri uri) async {
+    final ok = await ref.read(urlOpenerProvider)(uri);
+    if (!ok && context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('That could not be opened on this phone.')));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ref.watch(siteContactProvider).valueOrNull;
+    if (c == null || (!c.hasEmail && !c.hasPhone && c.address == null)) return const SizedBox.shrink();
     return Container(
+      key: const Key('terms-contact'),
+      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
@@ -254,16 +269,23 @@ class TermsConditionsScreen extends StatelessWidget {
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const Gap(12),
-          Text(
-            'Email: legal@bottlesup.com\n'
-            'Support: support@bottlesup.com\n'
-            'Address: [Your Company Address]',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w500,
-            ),
+          if (c.address != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(c.address!, key: const Key('terms-contact-address'))),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (c.hasEmail)
+                OutlinedButton.icon(
+                  key: const Key('terms-contact-email'),
+                  onPressed: () => _open(context, ref, supportMailto(c.email!, subject: 'Question about the Terms', message: '')),
+                  icon: const Icon(Icons.mail_outline),
+                  label: Text(c.email!),
+                ),
+              if (c.hasPhone) OutlinedButton.icon(key: const Key('terms-contact-phone'), onPressed: () => _open(context, ref, telUri(c.phone!)!), icon: const Icon(Icons.phone_outlined), label: Text(c.phone!)),
+            ],
           ),
         ],
       ),
     );
   }
-} 
+}

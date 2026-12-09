@@ -1,10 +1,11 @@
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
+import 'package:bottles_up_user/core/ui/bottle_pop.dart';
+import 'package:bottles_up_user/core/ui/bu_kit.dart';
 import 'package:bottles_up_user/features/auth/models/auth_state.dart';
 import 'package:bottles_up_user/features/auth/providers/auth_provider.dart';
 import 'package:bottles_up_user/routing/app_router.dart';
-import 'package:bottles_up_user/shared/widgets/loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -96,37 +97,28 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       });
     });
 
+    // The prototype's launch look: the canvas with its two soft orange glows, the bottle popping over the wordmark, and a small loading mark under
+    // them. With reduce motion on, the bottle is still and the mark is a dot.
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // SVG Logo with size constraints
-            SizedBox(
-              width: 200,
-              height: 200,
-              child: SvgPicture.asset(
-                'assets/app_logo.svg',
-                fit: BoxFit.contain,
-              ),
-            ),
-            const SizedBox(height: 40),
-            // App Name with custom font
-            Text(
-              'BottlesUp',
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 32,
-                fontWeight: FontWeight.bold,
-              ).copyWith(color: Theme.of(context).colorScheme.primary),
-            ),
-            const SizedBox(height: 24),
-            // Loading indicator
-            const LoadingIndicator(size: 40),
-          ],
+      body: BuBackdrop(
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const BottlePop(),
+              const SizedBox(height: 9),
+              const BuWordmarkText(),
+              if (MediaQuery.disableAnimationsOf(context)) ...[
+                const SizedBox(height: 43),
+                Container(key: const Key('splash-still-mark'), width: 6, height: 6, decoration: BoxDecoration(color: context.bu.orange, shape: BoxShape.circle)),
+              ] else ...[
+                const SizedBox(height: 38),
+                SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 1.5, color: context.bu.orange)),
+              ],
+            ],
+          ),
         ),
       ),
     );
   }
-} 
+}

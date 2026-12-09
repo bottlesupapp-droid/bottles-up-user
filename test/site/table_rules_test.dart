@@ -127,7 +127,7 @@ void main() {
       expect(effectiveChoice(BottlePaymentMode.payAtClub, BottlePaymentChoice.payAhead), BottlePaymentChoice.payAtClub);
     });
 
-    TableQuote quote({int table = 10000, int bottles = 25000, BottlePaymentChoice choice = BottlePaymentChoice.payAhead, bool credit = false, int tax = 1300, int? fee = 250, int discount = 0}) => quoteTable(
+    TableQuote quote({int table = 10000, int bottles = 25000, BottlePaymentChoice choice = BottlePaymentChoice.payAhead, bool credit = false, int tax = 1300, int? fee = 250, int discount = 0, Object? terms}) => quoteTable(
           tableCents: table,
           bottleSubtotalCents: bottles,
           choice: choice,
@@ -135,6 +135,7 @@ void main() {
           taxRateBps: tax,
           feeBps: fee,
           discountCents: discount,
+          depositTerms: terms,
         );
 
     test('paying for bottles ahead charges table and bottles now, with tax and the BottlesUp fee on the sum', () {
@@ -151,6 +152,26 @@ void main() {
       expect(quote(choice: BottlePaymentChoice.payAtClub, credit: true).dueAtVenueCents, 15000);
       expect(quote(choice: BottlePaymentChoice.payAtClub, credit: true, bottles: 4000).dueAtVenueCents, 0);
       expect(quote(choice: BottlePaymentChoice.payAhead, credit: true).dueAtVenueCents, 0, reason: 'credit never moves a charge back online');
+    });
+
+    test('a combination deposit credits only its credit share: the club asks for the bottles less that share, as the website does', () {
+      // $100 deposit, 30% reservation fee, 50% credit, 20% admission: $50 counts toward the bottles.
+      final terms = combinationTerms(30, 50, 20);
+      expect(quote(choice: BottlePaymentChoice.payAtClub, credit: true, terms: terms).dueAtVenueCents, 20000);
+      // The old rule (the whole deposit) would have said 15000.
+      expect(quote(choice: BottlePaymentChoice.payAtClub, credit: true).dueAtVenueCents, 15000);
+      // Never less than nothing.
+      expect(quote(choice: BottlePaymentChoice.payAtClub, credit: true, bottles: 3000, terms: terms).dueAtVenueCents, 0);
+      // What is charged now does not change with the terms.
+      final now = quote(choice: BottlePaymentChoice.payAtClub, credit: true, terms: terms);
+      expect([now.beforeTaxCents, now.totalNowCents], [10000, 11550]);
+    });
+
+    test('a combination changes nothing when the venue\'s credit switch is off, and a deposit that is not a combination credits all of itself', () {
+      expect(quote(choice: BottlePaymentChoice.payAtClub, credit: false, terms: combinationTerms(0, 100, 0)).dueAtVenueCents, 25000);
+      expect(quote(choice: BottlePaymentChoice.payAtClub, credit: true, terms: {'purpose': 'reservation_fee'}).dueAtVenueCents, 15000);
+      expect(quote(choice: BottlePaymentChoice.payAtClub, credit: true, terms: combinationTerms(30, 50, 19)).dueAtVenueCents, 15000, reason: 'shares that do not add up to 100 are not a combination');
+      expect(quote(choice: BottlePaymentChoice.payAhead, credit: true, terms: combinationTerms(30, 50, 20)).dueAtVenueCents, 0);
     });
 
     test('a discount comes off what is charged now before tax and fee, and never below nothing', () {
@@ -223,6 +244,28 @@ void main() {
     test('1 hour minimum says hour, not hours', () {
       final one = parseTableType(tableTypeRow(mode: 'hourly', rate: 15000, minHours: 1))!;
       expect(check(t: one, hours: 0), 'This table needs at least 1 hour.');
+    });
+  });
+
+  group('minSpendNote', () {
+    String m(int c) => '\$${(c / 100).toStringAsFixed(2)}';
+    String note({int min = 50000, int deposit = 10000, required int credited}) => minSpendNote(minSpendCents: min, depositCents: deposit, creditedCents: credited, money: m);
+
+    test('a deposit that counts in full says how much is left to spend at the venue', () {
+      expect(note(credited: 10000), 'This table has a minimum spend of \$500.00. Your \$100.00 deposit counts toward it, so \$400.00 is left to spend at the venue.');
+    });
+
+    test('a deposit that does not count says so', () {
+      expect(note(credited: 0), 'This table has a minimum spend of \$500.00, spent at the venue. Your \$100.00 deposit does not count toward it.');
+    });
+
+    test('a combination says how much of the deposit counts and why the rest does not', () {
+      expect(note(credited: 5000), 'This table has a minimum spend of \$500.00. \$50.00 of your \$100.00 deposit counts toward it (the rest is a reservation fee or admission), so \$450.00 is left to spend at the venue.');
+    });
+
+    test('what is left is never below nothing', () {
+      expect(note(min: 8000, credited: 10000), contains('so \$0.00 is left'));
+      expect(note(min: 3000, credited: 5000), contains('so \$0.00 is left'));
     });
   });
 }

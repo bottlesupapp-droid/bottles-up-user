@@ -58,6 +58,9 @@ typedef FunctionHandler = ({int status, Object? body}) Function(Map<String, dyna
 /// what comes back. Tables answer with the rows a test put in them; the filters are NOT applied (a test checks the request carried them).
 class FakeWebsite {
   final Map<String, List<Map<String, dynamic>>> tables = {};
+
+  /// Columns this pretend database does not have yet: a read that names one is refused, as the real one refuses it.
+  final Map<String, Set<String>> missingColumns = {};
   final Map<String, FunctionHandler> functions = {};
 
   /// Database functions the app calls with `rpc` (`/rest/v1/rpc/<name>`).
@@ -66,6 +69,24 @@ class FakeWebsite {
   final List<TableRequest> tableRequests = [];
   final List<FunctionRequest> functionRequests = [];
   final List<StorageRequest> storageRequests = [];
+
+  /// What the app asked to change on the signed-in account (`auth.updateUser`), and whether the website refuses it.
+  final List<Map<String, dynamic>> accountUpdates = [];
+  bool failAccountUpdates = false;
+
+  /// A particular refusal of an account change, such as an e-mail that another account already has.
+  ({int status, Object body})? accountUpdateError;
+  Map<String, dynamic>? _signedInUser;
+  Map<String, dynamic>? _session;
+
+  /// How many times the app asked for a new sign-in token.
+  int sessionRefreshes = 0;
+
+  /// The person opens the link sent to a new e-mail address: from now on it is the account's.
+  void openEmailLink() {
+    final user = _signedInUser!;
+    user['email'] = user.remove('new_email');
+  }
 
   /// Paths storage will not sign (the website refuses them), and whether uploads fail.
   final Set<String> unsignable = {};
@@ -96,17 +117,17 @@ class FakeWebsite {
   }
 
   /// Signs [id] in on the pretend website's client, so code that asks who is signed in (`auth.currentUser`) finds someone. [email] null is a phone sign-up.
-  Future<void> signIn({String id = 'u1', String? email = 'dana@example.com', Map<String, dynamic> metadata = const {}}) async {
+  Future<void> signIn({String id = 'u1', String? email = 'dana@example.com', Map<String, dynamic> metadata = const {}, String createdAt = '2026-01-01T00:00:00Z'}) async {
     String part(Object o) => base64Url.encode(utf8.encode(jsonEncode(o))).replaceAll('=', '');
     final exp = DateTime.now().add(const Duration(days: 3650)).millisecondsSinceEpoch ~/ 1000;
     final jwt = '${part({'alg': 'HS256', 'typ': 'JWT'})}.${part({'sub': id, 'exp': exp, 'role': 'authenticated'})}.signature';
-    await client.auth.recoverSession(jsonEncode({
+    await client.auth.recoverSession(jsonEncode(_session = {
       'access_token': jwt,
       'token_type': 'bearer',
       'expires_in': 3600,
       'expires_at': exp,
       'refresh_token': 'refresh',
-      'user': {'id': id, 'aud': 'authenticated', 'email': email, 'app_metadata': <String, dynamic>{}, 'user_metadata': metadata, 'created_at': '2026-01-01T00:00:00Z'},
+      'user': _signedInUser = {'id': id, 'aud': 'authenticated', 'email': email, 'app_metadata': <String, dynamic>{}, 'user_metadata': metadata, 'created_at': createdAt},
     }));
   }
 
@@ -163,12 +184,36 @@ class FakeWebsite {
         storageRequests.add(StorageRequest('DELETE', 'remove', null, null, 0, paths));
         return _json(request, 200, <Object>[]);
       }
+      if (request.method == 'POST' && segments[3] == 'media') {
+        // A profile picture; the bucket is kept in the path so a test can tell the two buckets apart.
+        final path = segments.sublist(3).join('/');
+        storageRequests.add(StorageRequest('POST', 'upload', path, request.headers['content-type'], request.bodyBytes.length, const [], latin1.decode(request.bodyBytes.take(400).toList(), allowInvalid: true)));
+        if (failUploads) return _json(request, 500, {'message': 'storage is down'});
+        return _json(request, 200, {'Key': path});
+      }
       if (request.method == 'POST' && segments[3] == 'social-media') {
         final path = segments.sublist(4).join('/');
         storageRequests.add(StorageRequest('POST', 'upload', path, request.headers['content-type'], request.bodyBytes.length, const [], latin1.decode(request.bodyBytes.take(400).toList(), allowInvalid: true)));
         if (failUploads) return _json(request, 500, {'message': 'storage is down'});
         return _json(request, 200, {'Key': 'social-media/$path'});
       }
+    }
+    if (segments.length == 3 && segments[0] == 'auth' && segments[2] == 'user' && request.method == 'PUT') {
+      final body = Map<String, dynamic>.from(jsonDecode(request.body) as Map);
+      accountUpdates.add(body);
+      if (failAccountUpdates || failAllWith != null) return _json(request, failAllWith ?? 500, {'message': 'failed'});
+      final refusal = accountUpdateError;
+      if (refusal != null) return _json(request, refusal.status, refusal.body);
+      final user = _signedInUser!;
+      // A new address is only noted until the link sent to it is opened ([openEmailLink]).
+      if (body['email'] != null) user['new_email'] = body['email'];
+      user['user_metadata'] = {...user['user_metadata'] as Map, ...?body['data'] as Map?};
+      return _json(request, 200, user);
+    }
+    if (segments.length == 3 && segments[0] == 'auth' && segments[2] == 'token' && request.method == 'POST') {
+      sessionRefreshes++;
+      if (failAllWith != null) return _json(request, failAllWith!, {'message': 'failed'});
+      return _json(request, 200, {..._session!, 'user': _signedInUser});
     }
     if (segments.length >= 3 && segments[0] == 'rest' && segments[1] == 'v1') {
       final table = segments[2];
@@ -178,6 +223,8 @@ class FakeWebsite {
       final custom = tableErrors['${request.method} $table'];
       if (custom != null) return _json(request, custom.status, custom.body);
       if (failAllWith != null || failTables.contains(table)) return _json(request, failAllWith ?? 500, {'message': 'failed'});
+      final select = request.url.queryParameters['select'] ?? '';
+      if ((missingColumns[table] ?? const <String>{}).any((c) => RegExp('\\b$c\\b').hasMatch(select))) return _json(request, 400, {'code': '42703', 'message': 'column does not exist'});
       return _json(request, 200, tables[table] ?? const []);
     }
     if (segments.length >= 3 && segments[0] == 'functions' && segments[1] == 'v1') {
@@ -194,6 +241,14 @@ class FakeWebsite {
   }
 }
 
+/// A deposit that is a combination, as the website keeps it in `deposit_terms` (whole percents that add up to 100).
+Map<String, dynamic> combinationTerms(int fee, int credit, int admission) => {
+      'purpose': 'combination',
+      'recipient': 'venue',
+      'venue_pct': 100,
+      'parts': {'reservation_fee_pct': fee, 'minimum_spend_credit_pct': credit, 'admission_pct': admission},
+    };
+
 // A few rows the tests share, shaped like the website's.
 Map<String, dynamic> eventRow({
   String id = 'e1',
@@ -206,11 +261,12 @@ Map<String, dynamic> eventRow({
   String? category = 'Nightlife',
   String venue = 'Club A',
   List<Object> lineup = const ['DJ One', {'name': 'DJ Two'}],
+  String description = 'A big night out.',
 }) =>
     {
       'id': id,
       'title': title,
-      'description': 'A big night out.',
+      'description': description,
       'venue_name': venue,
       'address': '1 King St W, Toronto',
       'start_date': start,
@@ -295,6 +351,7 @@ Map<String, dynamic> venueRow({
   String name = 'Club A',
   String mode = 'pay_ahead',
   bool credit = false,
+  Object? depositTerms,
   int taxBps = 1300,
   String? start,
   String? end,
@@ -321,6 +378,7 @@ Map<String, dynamic> venueRow({
       'show_bottle_images': true,
       'bottle_payment_mode': mode,
       'deposit_is_credit': credit,
+      'deposit_terms': depositTerms,
       'booking_start_date': start,
       'booking_end_date': end,
       'site_table_types': tables ?? [tableTypeRow(venueId: id)],

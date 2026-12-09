@@ -2,14 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/age/social_age.dart';
 import '../../../site/models/features.dart';
 import '../../../site/providers/site_providers.dart';
-import '../../discover/screens/events_screen.dart';
 import '../../social/screens/explore_screen.dart';
 import '../../social/screens/home_feed_screen.dart';
 import '../../social/screens/inbox_screen.dart';
 import '../../profile/screens/profile_screen.dart';
-import '../../tables/screens/tables_screen.dart';
+import '../../classic/screens/explore_tab.dart';
+import '../../classic/screens/home_tab.dart';
 import '../../bookings_site/screens/bookings_tab.dart';
 import '../providers/nav_index_provider.dart';
 import 'package:bottles_up_user/core/ui/glass_kit.dart';
@@ -29,7 +30,7 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
   int _currentIndex = 0;
   bool _isBottomNavVisible = true;
 
-  /// Which layout is showing: the original Events / Tables / Bookings / Profile tabs, or (when BottlesUp has switched `social` on) Home / Explore / Create / Inbox / Profile.
+  /// Which layout is showing: the classic Home / Explore / My Night / Profile tabs, or (when BottlesUp has switched `social` on) Home / Explore / Create / Inbox / Profile.
   bool _social = false;
 
   /// The page in front in the social layout. (The original layout keeps its own place in [_currentIndex].)
@@ -42,9 +43,9 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
   late Animation<Offset> _slideAnimation;
   
   final List<ScrollController> _scrollControllers = [
-    ScrollController(), // Events
-    ScrollController(), // Tables
-    ScrollController(), // My tickets
+    ScrollController(), // Home
+    ScrollController(), // Explore
+    ScrollController(), // My Night
     ScrollController(), // Profile
   ];
 
@@ -123,10 +124,10 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
 
   Widget _buildScreen(int index) {
     switch (index) {
-      case MainTab.events:
-        return EventsScreen(scrollController: _scrollControllers[MainTab.events]);
-      case MainTab.tables:
-        return TablesScreen(scrollController: _scrollControllers[MainTab.tables]);
+      case MainTab.home:
+        return ClassicHomeTab(scrollController: _scrollControllers[MainTab.home]);
+      case MainTab.explore:
+        return ClassicExploreTab(scrollController: _scrollControllers[MainTab.explore]);
       case MainTab.bookings:
         return BookingsTab(scrollController: _scrollControllers[MainTab.bookings]);
       default:
@@ -138,7 +139,9 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
   Widget build(BuildContext context) {
     // Which layout to show comes from BottlesUp's switches. Until they are known nothing is drawn, so the wrong layout is never flashed.
     final features = ref.watch(featuresProvider);
-    if (!features.hasValue && !features.hasError) {
+    // The same while the remembered age answer is read, for the same reason.
+    final restoringAge = ref.watch(socialSwitchedOnProvider) && ref.watch(socialAgeProvider).restoring;
+    if ((!features.hasValue && !features.hasError) || restoringAge) {
       return const Scaffold(body: Center(child: CircularProgressIndicator(key: Key('shell-loading'))));
     }
     _social = ref.watch(featureOnProvider(Feature.social));
@@ -153,6 +156,13 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
       }
     });
 
+    // Only what is built: the design's Create button and Inbox come back with the social side.
+    const items = [
+      GlassNavItem(icon: Ionicons.home_outline, activeIcon: Ionicons.home, label: 'Home'),
+      GlassNavItem(icon: Ionicons.search_outline, activeIcon: Ionicons.search, label: 'Explore'),
+      GlassNavItem(icon: Ionicons.ticket_outline, activeIcon: Ionicons.ticket, label: 'My Night'),
+      GlassNavItem(icon: Ionicons.person_outline, activeIcon: Ionicons.person, label: 'Profile'),
+    ];
     return Scaffold(
       extendBody: true,
       body: Stack(
@@ -160,13 +170,13 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
           IndexedStack(
             index: _currentIndex,
             children: [
-              _buildScreen(MainTab.events),
-              _buildScreen(MainTab.tables),
+              _buildScreen(MainTab.home),
+              _buildScreen(MainTab.explore),
               _buildScreen(MainTab.bookings),
               _buildScreen(MainTab.profile),
             ],
           ),
-          // Floating glass nav bar
+          // The bar, flat as in the design
           Positioned(
             left: 0,
             right: 0,
@@ -176,28 +186,7 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
               child: GlassBottomNavBar(
                 currentIndex: _currentIndex,
                 onTap: _onTabTapped,
-                items: const [
-                  GlassNavItem(
-                    icon: Ionicons.compass_outline,
-                    activeIcon: Ionicons.compass,
-                    label: 'Events',
-                  ),
-                  GlassNavItem(
-                    icon: Ionicons.wine_outline,
-                    activeIcon: Ionicons.wine,
-                    label: 'Tables',
-                  ),
-                  GlassNavItem(
-                    icon: Ionicons.ticket_outline,
-                    activeIcon: Ionicons.ticket,
-                    label: 'Bookings',
-                  ),
-                  GlassNavItem(
-                    icon: Ionicons.person_outline,
-                    activeIcon: Ionicons.person,
-                    label: 'Profile',
-                  ),
-                ],
+                items: items,
               ),
             ),
           ),
@@ -233,7 +222,7 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
     // The navigation items: the pages in order, with Create as a button in the middle after Explore.
     final items = <({_Page? page, GlassNavItem item})>[
       (page: _Page.home, item: const GlassNavItem(icon: Ionicons.home_outline, activeIcon: Ionicons.home, label: 'Home')),
-      (page: _Page.explore, item: const GlassNavItem(icon: Ionicons.compass_outline, activeIcon: Ionicons.compass, label: 'Explore')),
+      (page: _Page.explore, item: const GlassNavItem(icon: Ionicons.search_outline, activeIcon: Ionicons.search, label: 'Explore')),
       (page: null, item: const GlassNavItem(icon: Ionicons.add, activeIcon: Ionicons.add, label: 'Create', isAction: true)),
       if (inboxOn) (page: _Page.inbox, item: GlassNavItem(icon: Ionicons.chatbubble_outline, activeIcon: Ionicons.chatbubble, label: 'Inbox', badge: badge)),
       (page: _Page.profile, item: const GlassNavItem(icon: Ionicons.person_outline, activeIcon: Ionicons.person, label: 'Profile')),

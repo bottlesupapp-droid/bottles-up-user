@@ -1,15 +1,18 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import '../providers/auth_provider.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
-  const ForgotPasswordScreen({super.key});
+  const ForgotPasswordScreen({super.key, this.linkExpired = false});
+
+  /// True when the person arrives from a reset link that no longer works (used, or too old): the page says so before asking for a new one.
+  final bool linkExpired;
 
   @override
   ConsumerState<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
@@ -62,7 +65,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(e.toString()),
-              backgroundColor: Colors.red,
+              backgroundColor: context.bu.red,
               duration: const Duration(seconds: 5),
             ),
           );
@@ -99,7 +102,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               right: -100,
               child: _BlurredCircle(
                 size: size.width * 0.7,
-                color: colorScheme.primary,
+                color: context.bu.orange,
               ),
             ),
             Positioned(
@@ -107,7 +110,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               left: -80,
               child: _BlurredCircle(
                 size: size.width * 0.6,
-                color: colorScheme.primary,
+                color: context.bu.orange,
               ),
             ),
             
@@ -131,9 +134,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                               onPressed: () => context.pop(),
                               icon: const Icon(Iconsax.arrow_left),
                               style: IconButton.styleFrom(
-                                backgroundColor: Colors.white.withValues(alpha: 0.1),
+                                backgroundColor: context.bu.panel2,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(BuRadius.control),
                                 ),
                               ),
                             ),
@@ -142,6 +145,30 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           const SizedBox(height: 32),
                           
                           if (!_emailSent) ...[
+                            if (widget.linkExpired) ...[
+                              Container(
+                                key: const Key('forgot-link-expired'),
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: colorScheme.error.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(BuRadius.control),
+                                  border: Border.all(color: colorScheme.error.withValues(alpha: 0.4)),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(Iconsax.info_circle, color: colorScheme.error, size: 20),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        'That reset link has expired or was already used. Enter your email to get a new one.',
+                                        style: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.bu.soft),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                            ],
                             // Reset Password Form
                             Center(
                               child: Icon(
@@ -155,11 +182,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                             
                             Text(
                               'Forgot Password?',
-                              style: GoogleFonts.syne(
-                                fontSize: 28,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
+                              style: Theme.of(context).textTheme.displayMedium,
                               textAlign: TextAlign.center,
                             ),
                             
@@ -168,7 +191,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                             Text(
                               'Don\'t worry! Enter your email address and we\'ll send you a reset link.',
                               style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                                color: Colors.white.withValues(alpha: 0.7),
+                                color: context.bu.muted,
                               ),
                               textAlign: TextAlign.center,
                             ),
@@ -184,7 +207,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                                   hintText: 'your.email@example.com',
                                   prefixIcon: const Icon(Iconsax.sms),
                                   border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(BuRadius.control),
                                   ),
                                 ),
                                 keyboardType: TextInputType.emailAddress,
@@ -200,12 +223,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                               style: FilledButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(vertical: 16),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(BuRadius.control),
                                 ),
                               ),
                               child: isLoading
                                   ? LoadingAnimationWidget.inkDrop(
-                                      color: Colors.white,
+                                      color: context.bu.onOrange,
                                       size: 24,
                                     )
                                   : const Text('Send Reset Link'),
@@ -253,12 +276,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                                 padding: const EdgeInsets.all(20),
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: Colors.green.withValues(alpha: 0.2),
+                                  color: context.bu.green.withValues(alpha: 0.2),
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Iconsax.tick_circle,
                                   size: 64,
-                                  color: Colors.green,
+                                  color: context.bu.green,
                                 ),
                               ),
                             ),
@@ -267,11 +290,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                             
                             Text(
                               'Check Your Email',
-                              style: GoogleFonts.syne(
-                                fontSize: 28,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
+                              key: const Key('forgot-sent-title'),
+                              style: Theme.of(context).textTheme.displayMedium,
                               textAlign: TextAlign.center,
                             ),
                             
@@ -280,7 +300,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                             Text(
                               'We\'ve sent a password reset link to:',
                               style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                                color: Colors.white.withValues(alpha: 0.7),
+                                color: context.bu.muted,
                               ),
                               textAlign: TextAlign.center,
                             ),
@@ -301,10 +321,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                             Container(
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.05),
-                                borderRadius: BorderRadius.circular(12),
+                                color: context.bu.panel,
+                                borderRadius: BorderRadius.circular(BuRadius.control),
                                 border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.1),
+                                  color: context.bu.line,
                                 ),
                               ),
                               child: Column(
@@ -328,9 +348,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                                   ),
                                   const SizedBox(height: 12),
                                   Text(
-                                    '1. Check your email inbox (and spam folder)\n2. Click the reset link in the email\n3. Create your new password',
+                                    '1. Check your email inbox (and spam folder)\n2. Tap Reset password in the email, or use its 6-digit code\n3. Create your new password',
                                     style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                                      color: Colors.white.withValues(alpha: 0.7),
+                                      color: context.bu.muted,
                                     ),
                                   ),
                                 ],
@@ -338,6 +358,21 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                             ),
                             
                             const SizedBox(height: 24),
+
+                            // The email also carries a 6-digit code, for when its button does not open the app (or it was read on another device).
+                            OutlinedButton(
+                              key: const Key('forgot-enter-code'),
+                              onPressed: () => context.push('/verify-reset-code?email=${Uri.encodeQueryComponent(_emailController.text.trim())}'),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(BuRadius.control),
+                                ),
+                              ),
+                              child: const Text('Enter the 6-digit code'),
+                            ),
+
+                            const SizedBox(height: 12),
                             
                             Row(
                               children: [
@@ -347,7 +382,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                                     style: OutlinedButton.styleFrom(
                                       padding: const EdgeInsets.symmetric(vertical: 16),
                                       shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius: BorderRadius.circular(BuRadius.control),
                                       ),
                                     ),
                                     child: isLoading
@@ -365,7 +400,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                                     style: FilledButton.styleFrom(
                                       padding: const EdgeInsets.symmetric(vertical: 16),
                                       shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius: BorderRadius.circular(BuRadius.control),
                                       ),
                                     ),
                                     child: const Text('Back to Login'),

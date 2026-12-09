@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'package:bottles_up_user/core/ui/bu_kit.dart';
 
 import 'package:flutter/material.dart';
 
@@ -96,17 +97,20 @@ class FlyerThumb extends StatelessWidget {
   }
 }
 
-/// Opens the flyer full screen.
-Future<void> showFlyer(BuildContext context, String url) => Navigator.of(context).push<void>(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => FlyerViewerScreen(url: url)));
+/// Opens a picture full screen: an event's flyer, or [what] else it is (said to a screen reader).
+Future<void> showFlyer(BuildContext context, String url, {String what = 'Event flyer'}) => Navigator.of(context).push<void>(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => FlyerViewerScreen(url: url, what: what)));
 
 /// The flyer on a black screen, as large as it will go without being cropped; pinch to zoom in and drag to look around. The cross (or the back gesture) closes it.
 class FlyerViewerScreen extends StatelessWidget {
-  const FlyerViewerScreen({super.key, required this.url});
+  const FlyerViewerScreen({super.key, required this.url, this.what = 'Event flyer'});
 
   final String url;
+  final String what;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => BuAlwaysDark(child: _viewer(context));
+
+  Widget _viewer(BuildContext context) {
     return Scaffold(
       key: const Key('flyer-viewer'),
       backgroundColor: Colors.black,
@@ -118,7 +122,7 @@ class FlyerViewerScreen extends StatelessWidget {
       ),
       body: SafeArea(
         child: Semantics(
-          label: 'Event flyer. Pinch to zoom.',
+          label: '$what. Pinch to zoom.',
           child: InteractiveViewer(
             key: const Key('flyer-zoom'),
             minScale: 1,

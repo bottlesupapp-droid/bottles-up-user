@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The colour the native launch screen paints on a phone set to light (the light page colour); values-night has the dark one. A test keeps them in step with the theme. -->
+    <color name="launch_background">#F7F7F5</color>
+</resources>

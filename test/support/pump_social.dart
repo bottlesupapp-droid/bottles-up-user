@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
 
+import 'adult.dart';
 import 'fake_website.dart';
 import 'pump_site.dart';
 
@@ -59,6 +60,7 @@ Future<GoRouter> openSocial(
   bool settle = true,
   Widget? home,
   Widget? fullPage,
+  bool adult = true,
 }) async {
   site.rpcs.putIfAbsent('site_features', () => (_) => ok(features));
   final profiles = mine ?? [myPersonal()];
@@ -92,6 +94,7 @@ Future<GoRouter> openSocial(
         opened?.add(uri);
         return true;
       }),
+      if (adult) adultForSocial,
       ...overrides,
     ],
     child: MaterialApp.router(routerConfig: router),

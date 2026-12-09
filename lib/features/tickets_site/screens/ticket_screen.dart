@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/ticket_order.dart';
 import '../../../site/money.dart';
@@ -9,7 +10,9 @@ import '../../../site/providers/site_providers.dart';
 import '../../../site/site_config.dart';
 import '../../../site/site_error.dart';
 import '../../../site/when.dart';
+import '../../discover/widgets/private_address.dart';
 import '../widgets/ticket_qr.dart';
+import '../widgets/ticket_refund_section.dart';
 
 /// One ticket: the QR code to show at the door, what it is for, and, for a ticket that stays with its buyer, a way to get the 6-digit code the door asks for.
 class TicketScreen extends ConsumerStatefulWidget {
@@ -99,7 +102,7 @@ class _TicketScreenState extends ConsumerState<TicketScreen> {
     final usable = o.isPaid && !o.isUsed && !o.isPast(now);
     return ListView(
       key: const Key('ticket-page'),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(BuSpace.page),
       children: [
         Text(o.eventTitle, key: const Key('ticket-event'), style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800), textAlign: TextAlign.center),
         const SizedBox(height: 6),
@@ -129,6 +132,7 @@ class _TicketScreenState extends ConsumerState<TicketScreen> {
             ),
           ),
         ),
+        TicketRefundSection(order: o),
         if (!o.isRefunded && o.address != null) ...[
           const SizedBox(height: 16),
           Text('Getting there', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
@@ -137,6 +141,7 @@ class _TicketScreenState extends ConsumerState<TicketScreen> {
           const SizedBox(height: 8),
           Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(key: const Key('ticket-maps'), onPressed: () => ref.read(urlOpenerProvider)(mapsSearchUri(o.address!)), icon: const Icon(Icons.directions_outlined), label: const Text('Directions'))),
         ],
+        if (!o.isRefunded && o.address == null && o.eventId != null && !o.isPast(now)) PrivateAddress(eventId: o.eventId!, heading: 'Getting there'),
         if (usable && o.isNonTransferable) ...[
           const SizedBox(height: 16),
           Text('This ticket stays with you. The door will ask for a 6-digit code that we email to you.', style: theme.textTheme.bodyMedium),

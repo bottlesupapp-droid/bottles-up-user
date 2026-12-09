@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import '../support/fake_website.dart';
+import '../support/adult.dart';
 import '../support/pump_site.dart';
 
 String textOf(WidgetTester tester, String key) => tester.widget<Text>(find.byKey(Key(key))).data!;
@@ -156,7 +157,7 @@ void main() {
       await tick(tester);
     }
     expect(find.byKey(const Key('payment-stalled')), findsOneWidget);
-    expect(find.textContaining('If you paid, it will appear in Bookings'), findsOneWidget);
+    expect(find.textContaining('If you paid, it will appear in My Night'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('payment-my-tickets')));
     expect(viewedTickets, 1);
@@ -264,7 +265,7 @@ void main() {
       expect(find.text('To pay at the club'), findsOneWidget);
     });
 
-    testWidgets('View my bookings goes to the bookings', (tester) async {
+    testWidgets('View in My Night goes to My Night', (tester) async {
       site.functions['site-booking-status'] = (b) => (status: 200, body: paidBookingAnswer());
       await open(tester, args: tableArgs());
       await tick(tester);
@@ -272,13 +273,14 @@ void main() {
       expect(viewedTickets, 1);
     });
 
-    testWidgets('by default, View my bookings opens the Bookings tab on the tables, and for tickets on the tickets', (tester) async {
+    testWidgets('by default, View in My Night chooses the My Night tab, on the side that was just paid for, without opening a second copy of it over the top', (tester) async {
       site.functions['site-booking-status'] = (b) => (status: 200, body: paidBookingAnswer());
       late ProviderContainer container;
       Future<void> run(PaymentWaitArgs args) async {
         final router = GoRouter(routes: [
           GoRoute(path: '/', builder: (c, s) => PaymentScreen(args: args, interval: const Duration(seconds: 1))),
           GoRoute(path: '/home', builder: (c, s) => const Scaffold(body: Text('home', key: Key('home')))),
+          GoRoute(path: '/me/bookings', builder: (c, s) => const Scaffold(body: Text('my bookings', key: Key('my-bookings-page')))),
         ]);
         tester.view.physicalSize = const Size(800, 2200);
         tester.view.devicePixelRatio = 1;
@@ -297,11 +299,12 @@ void main() {
       addTearDown(container.dispose);
       await run(tableArgs());
       expect(find.byKey(const Key('home')), findsOneWidget);
+      expect(find.byKey(const Key('my-bookings-page')), findsNothing, reason: 'My Night is a tab: no page on top of it');
       expect(container.read(mainNavIndexProvider), MainTab.bookings);
       expect(container.read(bookingsSegmentProvider), BookingsSegment.tables);
     });
 
-    testWidgets('where Bookings is not a tab (the social layout), paid tickets open the tickets page, and a table still its own page', (tester) async {
+    testWidgets('paid tickets open the tickets page (Bookings is no tab, in either layout), and a table still its own page', (tester) async {
       site.rpcs['site_features'] = (_) => ok({'social': true});
       site.functions['site-booking-status'] = (b) => (status: 200, body: paidAnswer());
       final router = GoRouter(routes: [
@@ -312,7 +315,7 @@ void main() {
       tester.view.physicalSize = const Size(800, 2200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final container = ProviderContainer(overrides: [siteClientProvider.overrideWithValue(site.client)]);
+      final container = ProviderContainer(overrides: [siteClientProvider.overrideWithValue(site.client), adultForSocial]);
       addTearDown(container.dispose);
       await container.read(featuresProvider.future);
       await tester.pumpWidget(UncontrolledProviderScope(container: container, child: MaterialApp.router(routerConfig: router)));
@@ -327,7 +330,7 @@ void main() {
       expect(find.byKey(const Key('home')), findsOneWidget);
     });
 
-    testWidgets('after a table is paid, View my bookings opens that booking\'s own page, found by its confirmation code', (tester) async {
+    testWidgets('after a table is paid, View in My Night opens that booking\'s own page, found by its confirmation code', (tester) async {
       site.functions['site-booking-status'] = (b) => (status: 200, body: paidBookingAnswer(code: 'TB-ABCD2345'));
       site.tables['site_table_bookings'] = [bookingRow(id: 'other', code: 'TB-OTHER111'), bookingRow(id: 'mine', code: 'TB-ABCD2345')];
       final router = GoRouter(routes: [

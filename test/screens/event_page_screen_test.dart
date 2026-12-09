@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:bottles_up_user/features/discover/screens/event_page_screen.dart';
 import 'package:bottles_up_user/site/models/site_event.dart';
 import 'package:bottles_up_user/site/money.dart';
+import 'package:bottles_up_user/site/providers/site_providers.dart';
 import 'package:bottles_up_user/site/when.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
@@ -11,11 +14,14 @@ import '../support/pump_site.dart';
 
 String textOf(WidgetTester tester, String key) => tester.widget<Text>(find.byKey(Key(key))).data!;
 
+/// The words of a description block (they are rich text, so there is no single string).
+String wordsOf(WidgetTester tester, String key) => tester.widget<Text>(find.byKey(Key(key))).textSpan!.toPlainText();
+
 void main() {
   late FakeWebsite site;
 
-  Future<void> open(WidgetTester tester, {void Function(BuildContext, SiteEvent, TicketTier)? onBuy, void Function(BuildContext, SiteEvent)? onBookTable, Future<void> Function(String)? share, String id = 'e1'}) =>
-      pumpSite(tester, EventPageScreen(eventId: id, onBuy: onBuy, onBookTable: onBookTable, share: share), site: site);
+  Future<void> open(WidgetTester tester, {void Function(BuildContext, SiteEvent, TicketTier)? onBuy, void Function(BuildContext, SiteEvent)? onBookTable, Future<void> Function(String)? share, String id = 'e1', bool settle = true}) =>
+      pumpSite(tester, EventPageScreen(eventId: id, onBuy: onBuy, onBookTable: onBookTable, share: share), site: site, settle: settle);
 
   setUp(() {
     site = FakeWebsite();
@@ -34,14 +40,53 @@ void main() {
     expect(textOf(tester, 'event-when'), formatWhen(parseWhen('2099-10-24T23:00:00Z')!));
     expect(textOf(tester, 'event-where'), 'Club A · 1 King St W, Toronto');
     expect(textOf(tester, 'event-by'), 'By Night Co (verified)');
-    expect(textOf(tester, 'event-description'), 'A big night out.');
+    expect(wordsOf(tester, 'event-description-0'), 'A big night out.');
     expect(find.byKey(const Key('lineup-DJ One')), findsOneWidget);
     expect(find.byKey(const Key('lineup-DJ Two')), findsOneWidget);
     expect(find.text('19+'), findsOneWidget);
     expect(find.text('ID required'), findsOneWidget);
     expect(find.byKey(const Key('event-over')), findsNothing);
-    final r = site.forTable('site_events').single;
-    expect(r.query['id'], 'eq.e1');
+    // The event, and its extras: both for this one.
+    expect(site.forTable('site_events').map((r) => r.query['id']), ['eq.e1', 'eq.e1']);
+  });
+
+  testWidgets('a description written with stars shows bullets and bold words, not the stars', (tester) async {
+    site.tables['site_events'] = [
+      eventRow(cover: null, description: 'Doors at **9pm**.\n\nWhat to expect:\n* Two floors\n* **Free** coat check\n- Late bar'),
+    ];
+    await open(tester);
+    expect(wordsOf(tester, 'event-description-0'), 'Doors at 9pm.');
+    expect(wordsOf(tester, 'event-description-1'), 'What to expect:');
+    expect(wordsOf(tester, 'event-description-2'), 'Two floors');
+    expect(wordsOf(tester, 'event-description-3'), 'Free coat check');
+    expect(wordsOf(tester, 'event-description-4'), 'Late bar');
+    expect(find.textContaining('*'), findsNothing);
+    // Three bullets, each with its dot.
+    expect(find.descendant(of: find.byKey(const Key('event-description')), matching: find.text('•  ')), findsNWidgets(3));
+    // The bold words are bold, the rest is not.
+    final first = tester.widget<Text>(find.byKey(const Key('event-description-0'))).textSpan! as TextSpan;
+    final weights = [for (final c in first.children!) (c as TextSpan).style?.fontWeight];
+    expect(weights, [null, FontWeight.w700, null]);
+  });
+
+  testWidgets('an event with no description shows no description block', (tester) async {
+    site.tables['site_events'] = [eventRow(cover: null, description: '')];
+    await open(tester);
+    expect(find.byKey(const Key('event-description')), findsNothing);
+  });
+
+  testWidgets('while it loads the page shows its shape (picture, lines, tickets), not a lone spinner', (tester) async {
+    final arrives = Completer<SiteEvent?>();
+    await pumpSite(tester, const EventPageScreen(eventId: 'e1'), site: site, settle: false, overrides: [eventProvider('e1').overrideWith((ref) => arrives.future)]);
+    expect(find.byKey(const Key('event-loading')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byKey(const Key('event-share')), findsNothing);
+    // The real page replaces it when the answer comes.
+    arrives.complete(null);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('event-loading')), findsNothing);
+    expect(find.text('This event is no longer available'), findsOneWidget);
   });
 
   testWidgets('lists the ticket types with their price and how many are left; sold out ones cannot be chosen', (tester) async {

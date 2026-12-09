@@ -72,19 +72,21 @@ void main() {
   group('the password-reset e-mail comes back into the app', () {
     final uri = Uri.parse(passwordResetRedirect);
 
-    test('the address is on the app\'s own scheme and host', () {
-      expect([uri.scheme, uri.host], ['bottlesup', 'reset-password']);
+    test('the app asks Supabase for the website address that tells the email this is the customer app', () {
+      expect(passwordResetRedirect, 'https://www.bottlesupapp.com/reset-password?app=user');
+      expect([uri.scheme, uri.host, uri.path, uri.queryParameters], ['https', 'www.bottlesupapp.com', '/reset-password', {'app': 'user'}]);
     });
 
-    test('Android opens that address, and iOS has the scheme', () {
-      expect(manifest, contains('android:scheme="${uri.scheme}" android:host="${uri.host}"'));
-      expect(plist, contains('<string>${uri.scheme}</string>'));
+    test('the website page hands the person back on the app\'s own scheme: Android opens it and iOS has the scheme', () {
+      expect(manifest, contains('android:scheme="bottlesup" android:host="reset-password"'));
+      expect(plist, contains('<string>bottlesup</string>'));
       expect(RegExp(r'<key>CFBundleURLSchemes</key>\s*<array>\s*<string>bottlesup</string>\s*</array>').hasMatch(plist), isTrue);
     });
 
-    test('the code asks for that address, and the link handler reads that host', () {
+    test('both places that ask for the email use that address, and the link handler reads that scheme and host', () {
       expect(read('lib/features/auth/services/auth_service.dart'), contains('redirectTo: passwordResetRedirect'));
-      expect(read('lib/features/auth/services/deep_link_handler.dart'), contains("uri.scheme == 'bottlesup' && uri.host == '${uri.host}'"));
+      expect(read('lib/features/auth/services/password_reset_service.dart'), contains('redirectTo: passwordResetRedirect'));
+      expect(read('lib/features/auth/logic/password_reset_logic.dart'), contains("uri.scheme != 'bottlesup' || uri.host != 'reset-password'"));
     });
 
     test('no other address of the old kind is left anywhere in the app\'s code', () {
@@ -114,6 +116,13 @@ void main() {
       for (final k in ['NSLocation', 'NSCamera', 'NSMicrophone', 'NSContacts', 'NSPhotoLibraryAddUsage']) {
         expect(plist, isNot(contains(k)), reason: k);
       }
+    });
+
+    test('adding an event to the calendar has its wording on iPhone, and on Android only looks for a calendar to open (no calendar permission)', () {
+      expect(RegExp(r'<key>NSCalendarsUsageDescription</key>\s*<string>[^<]*Add to calendar[^<]*</string>').hasMatch(plist), isTrue);
+      final queries = RegExp(r'<queries>[\s\S]*?</queries>').firstMatch(manifest)!.group(0)!;
+      expect(RegExp(r'<action android:name="android\.intent\.action\.INSERT" />\s*<data android:mimeType="vnd\.android\.cursor\.item/event" />').hasMatch(queries), isTrue);
+      expect(manifest, isNot(contains('_CALENDAR')));
     });
 
     test('the plugins that would need those declarations are not in the app', () {
@@ -167,6 +176,19 @@ void main() {
         expect(declared(), isNot(contains(never)), reason: never);
       }
       expect(dataCollected.firstWhere((s) => s.title == 'Payments').lines.join(' '), allOf(contains('Stripe'), contains('never reach')));
+    });
+
+    test('who can see a person on a guest list is said, in the app and in the written list, with that it is off until they turn it on', () {
+      final says = dataCollected.firstWhere((s) => s.title == 'Your profile').lines.join(' ');
+      expect(says, allOf(contains('Show me on guest lists'), contains('with a ticket'), contains('off until you turn it on')));
+      final written = File('docs/DATA_COLLECTED_USER_APP.md').readAsStringSync();
+      expect(written, allOf(contains('Show me on guest lists'), contains('paid ticket'), contains('Off for every person until they turn on')));
+    });
+
+    test('the age check is said, in the app and in the written list: only a yes is kept, on the phone', () {
+      final says = dataCollected.firstWhere((s) => s.title == 'On your phone').lines.join(' ');
+      expect(says, allOf(contains('18 or over'), contains('on your phone'), contains('not sent to BottlesUp')));
+      expect(File('docs/DATA_COLLECTED_USER_APP.md').readAsStringSync(), allOf(contains('Age check.'), contains('18 or over'), contains('not sent to BottlesUp')));
     });
 
     test('every kind declared is said in words in the app\'s own list', () {

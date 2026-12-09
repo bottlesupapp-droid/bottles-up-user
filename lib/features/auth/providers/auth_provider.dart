@@ -53,6 +53,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
         case AuthChangeEvent.signedOut:
           state = const AuthState.unauthenticated();
           break;
+        case AuthChangeEvent.userUpdated:
+          // The name or the picture changed: show the new ones. Only for someone already signed in.
+          if (session?.user != null && state.maybeMap(authenticated: (_) => true, orElse: () => false)) {
+            state = AuthState.authenticated(session!.user);
+          }
+          break;
         case AuthChangeEvent.tokenRefreshed:
           if (session?.user != null) {
             state = AuthState.authenticated(session!.user);

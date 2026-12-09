@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 
 class LoadingIndicator extends StatelessWidget {
@@ -30,10 +31,10 @@ class OverlayLoadingIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       color: Colors.black54,
-      child: const Center(
+      child: Center(
         child: LoadingIndicator(
           size: 50,
-          color: Colors.white,
+          color: context.bu.ink,
         ),
       ),
     );

@@ -38,11 +38,13 @@ void main() {
 
   testWidgets('the title is there once, not once per list', (tester) async {
     await open(tester);
-    expect(find.text('Bookings'), findsOneWidget);
+    expect(find.byKey(const Key('my-night-heading')), findsOneWidget);
+    expect(find.text('My Night'), findsOneWidget);
+    expect(find.text('Bookings'), findsNothing, reason: 'the tab was renamed');
     expect(find.text('My tickets'), findsNothing);
     await tester.tap(find.byKey(const Key('segment-tables')));
     await tester.pumpAndSettle();
-    expect(find.text('Bookings'), findsOneWidget);
+    expect(find.text('My Night'), findsOneWidget);
     expect(find.text('My tables'), findsNothing);
   });
 

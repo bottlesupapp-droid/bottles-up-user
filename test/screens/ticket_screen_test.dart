@@ -121,4 +121,95 @@ void main() {
       expect(find.byKey(const Key('ticket-share')), findsNothing);
     });
   });
+
+  group('asking for the money back', () {
+    void paid() => site.tables['site_orders'] = [orderRow()];
+
+    testWidgets('nothing about refunds is shown when the website cannot say (it does not offer them yet)', (tester) async {
+      paid();
+      await open(tester);
+      expect(find.byKey(const Key('ticket-qr')), findsOneWidget);
+      expect(find.byKey(const Key('ask-refund')), findsNothing);
+      expect(find.textContaining('efund'), findsNothing);
+    });
+
+    testWidgets('nor when the website says this person may not ask', (tester) async {
+      paid();
+      site.rpcs['ticket_refund_state'] = (_) => ok({'can_ask': false});
+      await open(tester);
+      expect(site.rpcRequests.where((r) => r.name == 'ticket_refund_state').single.body, {'p_order': 'o1'});
+      expect(find.byKey(const Key('ask-refund')), findsNothing);
+    });
+
+    testWidgets('the person says why, the request is sent, and the page shows it is waiting', (tester) async {
+      paid();
+      var asked = false;
+      site.rpcs['ticket_refund_state'] = (_) => ok(asked ? {'can_ask': false, 'status': 'requested', 'note': null} : {'can_ask': true});
+      site.rpcs['request_ticket_refund'] = (_) {
+        asked = true;
+        return ok({'can_ask': false, 'status': 'requested'});
+      };
+      await open(tester);
+      await tester.ensureVisible(find.byKey(const Key('ask-refund')));
+      await tester.tap(find.byKey(const Key('ask-refund')));
+      await tester.pumpAndSettle();
+      expect(find.text('The BottlesUp team decides each request. Asking does not cancel your ticket.'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('refund-reason')), '  a ');
+      await tester.tap(find.byKey(const Key('send-refund-request')));
+      await settleCalls(tester);
+      expect(textOf(tester, 'refund-problem'), 'Tell us why in a few words.');
+      expect(site.rpcRequests.where((r) => r.name == 'request_ticket_refund'), isEmpty);
+
+      await tester.enterText(find.byKey(const Key('refund-reason')), '  I cannot make it  ');
+      await tester.tap(find.byKey(const Key('send-refund-request')));
+      await settleCalls(tester);
+      await tester.pumpAndSettle();
+      expect(site.rpcRequests.where((r) => r.name == 'request_ticket_refund').single.body, {'p_order': 'o1', 'p_reason': 'I cannot make it'});
+      expect(find.byKey(const Key('refund-reason')), findsNothing, reason: 'the dialog closes');
+      expect(find.byKey(const Key('refund-requested')), findsOneWidget);
+      expect(find.byKey(const Key('ask-refund')), findsNothing);
+      expect(find.byKey(const Key('ticket-qr')), findsOneWidget, reason: 'the ticket still works');
+    });
+
+    testWidgets("a refusal is read in the website's own words, and the dialog stays", (tester) async {
+      paid();
+      site.rpcs['ticket_refund_state'] = (_) => ok({'can_ask': true});
+      site.rpcs['request_ticket_refund'] = (_) => raised('You have already asked about this ticket.');
+      await open(tester);
+      await tester.ensureVisible(find.byKey(const Key('ask-refund')));
+      await tester.tap(find.byKey(const Key('ask-refund')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('refund-reason')), 'please');
+      await tester.tap(find.byKey(const Key('send-refund-request')));
+      await settleCalls(tester);
+      expect(textOf(tester, 'refund-problem'), 'You have already asked about this ticket.');
+      expect(find.byKey(const Key('refund-reason')), findsOneWidget);
+    });
+
+    testWidgets('a declined request shows the answer and the note, with the ticket still there', (tester) async {
+      paid();
+      site.rpcs['ticket_refund_state'] = (_) => ok({'can_ask': false, 'status': 'declined', 'note': 'Past the date'});
+      await open(tester);
+      expect(find.byKey(const Key('refund-declined')), findsOneWidget);
+      expect(textOf(tester, 'refund-note'), 'From BottlesUp: Past the date');
+      expect(find.byKey(const Key('ask-refund')), findsNothing);
+      expect(find.byKey(const Key('ticket-qr')), findsOneWidget);
+    });
+
+    testWidgets('once refunded the page says the money is on its way and shows no code', (tester) async {
+      site.tables['site_orders'] = [orderRow(status: 'refunded')];
+      site.rpcs['ticket_refund_state'] = (_) => ok({'can_ask': false, 'status': 'refunded'});
+      await open(tester);
+      expect(find.byKey(const Key('refund-done')), findsOneWidget);
+      expect(find.byKey(const Key('ticket-qr')), findsNothing);
+    });
+
+    testWidgets('there is no button on an order that is not paid, whatever the website says', (tester) async {
+      site.tables['site_orders'] = [orderRow(status: 'refunded')];
+      site.rpcs['ticket_refund_state'] = (_) => ok({'can_ask': true});
+      await open(tester);
+      expect(find.byKey(const Key('ask-refund')), findsNothing);
+    });
+  });
 }

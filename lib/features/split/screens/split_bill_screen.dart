@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/social_profile.dart';
 import '../../../site/money.dart';
@@ -153,7 +154,7 @@ class _SplitBillScreenState extends ConsumerState<SplitBillScreen> {
     final mine = balance - sum;
     return ListView(
       key: const Key('split-form'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      padding: const EdgeInsets.fromLTRB(BuSpace.page, BuSpace.l, BuSpace.page, 40),
       children: [
         Text('Still owed at the club: ${money(balance)}', key: const Key('split-form-balance'), style: theme.textTheme.titleMedium),
         const SizedBox(height: 4),

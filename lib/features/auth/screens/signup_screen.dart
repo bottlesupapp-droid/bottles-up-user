@@ -2,9 +2,10 @@ import 'dart:ui';
 
 import 'package:bottles_up_user/features/profile/widgets/date_of_birth_field.dart';
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/ui/bu_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import '../providers/auth_provider.dart';
@@ -101,9 +102,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   Future<void> _handleSignup() async {
     if (!_acceptTerms) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please accept the terms and conditions'),
-          backgroundColor: Colors.red,
+        SnackBar(
+          content: const Text('Please accept the terms and conditions'),
+          backgroundColor: context.bu.red,
         ),
       );
       return;
@@ -126,9 +127,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     // A first Google or Apple sign-in makes the account, so the terms are accepted here exactly as for the e-mail buttons.
     if (!_acceptTerms) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please accept the terms and conditions'),
-          backgroundColor: Colors.red,
+        SnackBar(
+          content: const Text('Please accept the terms and conditions'),
+          backgroundColor: context.bu.red,
         ),
       );
       return;
@@ -147,7 +148,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('$provider login failed: ${result.error}'),
-          backgroundColor: Colors.red,
+          backgroundColor: context.bu.red,
         ),
       );
     }
@@ -156,7 +157,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
-    final colorScheme = Theme.of(context).colorScheme;
     final size = MediaQuery.of(context).size;
     
     // Navigate to home when authenticated
@@ -176,7 +176,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               right: -100,
               child: _BlurredCircle(
                 size: size.width * 0.7,
-                color: colorScheme.primary,
+                color: context.bu.orange,
               ),
             ),
             Positioned(
@@ -184,7 +184,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               left: -80,
               child: _BlurredCircle(
                 size: size.width * 0.6,
-                color: colorScheme.primary,
+                color: context.bu.orange,
               ),
             ),
             
@@ -216,23 +216,14 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                             const SizedBox(height: 8),
 
                             // Logo or App Name
-                            Center(
-                              child: Text(
-                                'BottlesUp',
-                                style: GoogleFonts.syne(
-                                  fontSize: 36,
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.primary,
-                                ),
-                              ),
-                            ),
+                            const Center(child: BuWordmark(height: 44)),
                             
                             const SizedBox(height: 16),
                             
                             Text(
                               'Create Account',
                               style: Theme.of(context).textTheme.headlineSmall!.copyWith(
-                                color: Colors.white.withValues(alpha: 0.4),
+                                color: context.bu.muted,
                               ),
                               textAlign: TextAlign.center,
                             ),
@@ -247,7 +238,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                 hintText: 'John Doe',
                                 prefixIcon: const Icon(Iconsax.user),
                                 border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(BuRadius.control),
                                 ),
                               ),
                               validator: _validateName,
@@ -264,7 +255,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                 hintText: 'your.email@example.com',
                                 prefixIcon: const Icon(Iconsax.sms),
                                 border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(BuRadius.control),
                                 ),
                               ),
                               keyboardType: TextInputType.emailAddress,
@@ -282,7 +273,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                 hintText: '••••••••',
                                 prefixIcon: const Icon(Iconsax.lock),
                                 border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(BuRadius.control),
                                 ),
                                 suffixIcon: IconButton(
                                   icon: Icon(
@@ -310,7 +301,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                 hintText: '••••••••',
                                 prefixIcon: const Icon(Iconsax.lock),
                                 border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(BuRadius.control),
                                 ),
                                 suffixIcon: IconButton(
                                   icon: Icon(
@@ -346,8 +337,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 12),
                                   decoration: BoxDecoration(
-                                    border: Border.all(color: Colors.grey),
-                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: context.bu.line),
+                                    borderRadius: BorderRadius.circular(BuRadius.control),
                                   ),
                                   child: DropdownButtonHideUnderline(
                                     child: DropdownButton<Country>(
@@ -376,7 +367,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                       hintText: '1234567890',
                                       prefixIcon: const Icon(Iconsax.call),
                                       border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius: BorderRadius.circular(BuRadius.control),
                                       ),
                                     ),
                                     keyboardType: TextInputType.phone,
@@ -449,12 +440,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                               style: FilledButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(vertical: 16),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(BuRadius.control),
                                 ),
                               ),
                               child: authState.isLoading
                                   ? LoadingAnimationWidget.inkDrop(
-                                      color: Colors.white,
+                                      color: context.bu.onOrange,
                                       size: 24,
                                     )
                                   : const Text('Create Account'),

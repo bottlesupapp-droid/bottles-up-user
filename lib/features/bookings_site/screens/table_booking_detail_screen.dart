@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/ui/bu_kit.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/features.dart';
 import '../../../site/models/table_booking.dart';
@@ -90,7 +92,7 @@ class _Section extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 22),
-        Text(title, key: Key(keyName), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+        Text(title, key: Key(keyName), style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         child,
       ],
@@ -137,7 +139,7 @@ class _Body extends ConsumerWidget {
       child: ListView(
       key: const Key('booking-detail'),
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+      padding: const EdgeInsets.fromLTRB(BuSpace.page, BuSpace.xl, BuSpace.page, 40),
       children: [
         Text(b.venueName, key: const Key('bd-venue'), style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800), textAlign: TextAlign.center),
         Text(b.tableName, key: const Key('bd-table'), style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
@@ -147,7 +149,12 @@ class _Body extends ConsumerWidget {
           Text('${DateFormat('EEEE').format(night)} night\'s event · arriving ${DateFormat('EEEE').format(b.bookingDate)}', key: const Key('bd-night'), textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
         if (b.venueAddress != null) Text(b.venueAddress!, key: const Key('bd-address'), textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
         const SizedBox(height: 12),
-        Center(child: Chip(key: const Key('bd-status'), label: Text(b.isPaid && b.isCheckedIn ? 'Checked in' : b.status.label))),
+        Center(child: BuStatusPill(b.isPaid && b.isCheckedIn ? 'Checked in' : b.status.label, key: const Key('bd-status'), tone: switch (b.status) {
+          BookingStatus.paid => BuTone.good,
+          BookingStatus.pending => BuTone.attention,
+          BookingStatus.failed || BookingStatus.cancelled => BuTone.bad,
+          BookingStatus.refunded => BuTone.neutral,
+        })),
         _Section(
           'Entry',
           'section-entry',

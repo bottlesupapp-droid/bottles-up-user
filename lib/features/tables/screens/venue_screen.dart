@@ -1,3 +1,5 @@
+import '../../../core/ui/bu_kit.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../social/widgets/reviews_widgets.dart';
 import '../../../site/models/review.dart';
 import '../widgets/venue_facts.dart';
@@ -6,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../shared/widgets/flyer.dart';
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/venue.dart';
 import '../../../site/money.dart';
@@ -76,6 +79,20 @@ class _VenueScreenState extends ConsumerState<VenueScreen> {
   void _book(Venue venue, TableType table, TimeSlot slot) {
     final night = _night!;
     (widget.onBook ?? (c, v, t, n, s) => c.push('/venues/${v.id}/tables/${t.id}/book?date=${dayKey(n)}&slot=${s.id}'))(context, venue, table, night, slot);
+  }
+
+  /// The floor plan on a screen of its own. A table can be picked there only once there is a date and time, as on this page.
+  void _enlarge(Floor floor, Venue venue, {required Set<String> unavailable, required bool canPick, required TimeSlot? slot}) {
+    Navigator.of(context).push<void>(MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => FloorPlanViewer(
+        floor: floor,
+        tables: [for (final t in venue.tables) if (t.hasSpot && t.floorId == floor.id) t],
+        unavailable: unavailable,
+        canPick: canPick,
+        onPick: (t) => _book(venue, t, slot!),
+      ),
+    ));
   }
 
   @override
@@ -149,12 +166,12 @@ class _VenueScreenState extends ConsumerState<VenueScreen> {
       children: [
         NetworkPicture(url: venue.picture, height: 200, width: double.infinity, radius: 0),
         Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(BuSpace.page),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (venue.category != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(venue.category!.toUpperCase(), style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.primary, letterSpacing: 1.2))),
-              Text(venue.name, key: const Key('venue-title'), style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+              if (venue.category != null) Padding(padding: const EdgeInsets.only(bottom: 4), child: BuEyebrow(venue.category!)),
+              Text(venue.name, key: const Key('venue-title'), style: theme.textTheme.displaySmall),
               const SizedBox(height: 8),
               for (final (key, icon, text) in info)
                 Padding(
@@ -168,7 +185,7 @@ class _VenueScreenState extends ConsumerState<VenueScreen> {
               VenueFactsSection(venue: venue),
               ReviewsSection(kind: ReviewKind.venue, targetId: venue.id),
               const SizedBox(height: 20),
-              Text('Pick a date and time', style: theme.textTheme.titleMedium),
+              const BuSectionHeader(eyebrow: 'Reserve', title: 'Pick a date and time'),
               const SizedBox(height: 8),
               if (_nightNote != null && night == null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_nightNote!, key: const Key('night-note'), style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error))),
               if (!venue.isBookable)
@@ -214,7 +231,7 @@ class _VenueScreenState extends ConsumerState<VenueScreen> {
               const SizedBox(height: 20),
               Row(
                 children: [
-                  Expanded(child: Text('Tables', style: theme.textTheme.titleMedium)),
+                  const Expanded(child: BuSectionHeader(title: 'Tables')),
                   if (availability != null && availability.isLoading) const Text('Checking availability...', key: Key('checking')),
                 ],
               ),
@@ -244,6 +261,15 @@ class _VenueScreenState extends ConsumerState<VenueScreen> {
                   unavailable: unavailable,
                   canPick: canPick,
                   onPick: (t) => _book(venue, t, slot!),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    key: const Key('floor-enlarge'),
+                    onPressed: () => _enlarge(activeFloor!, venue, unavailable: unavailable, canPick: canPick, slot: slot),
+                    icon: const Icon(Icons.zoom_out_map, size: 18),
+                    label: const Text('Enlarge floor plan'),
+                  ),
                 ),
               ],
               const SizedBox(height: 8),
@@ -295,10 +321,23 @@ class _TableTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (table.imageUrl != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Semantics(
+                  button: true,
+                  label: 'Photo of ${table.name}. Double tap to view it full screen.',
+                  child: InkWell(
+                    key: Key('table-photo-${table.id}'),
+                    onTap: () => showFlyer(context, table.imageUrl!, what: 'Photo of ${table.name}'),
+                    child: NetworkPicture(url: table.imageUrl, width: double.infinity, height: 150),
+                  ),
+                ),
+              ),
             Row(
               children: [
                 Expanded(child: Text(table.name, key: Key('table-name-${table.id}'), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
-                if (table.badgeLabel != null) Chip(label: Text(table.badgeLabel!), visualDensity: VisualDensity.compact),
+                if (table.badgeLabel != null) BuStatusPill(table.badgeLabel!, tone: BuTone.brand),
               ],
             ),
             const SizedBox(height: 4),
@@ -306,6 +345,8 @@ class _TableTile extends StatelessWidget {
             if (table.description != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(table.description!, style: theme.textTheme.bodySmall)),
             if (table.includedAdmissions != null && table.includedAdmissions! > 0) Padding(padding: const EdgeInsets.only(top: 2), child: Text('Includes ${table.includedAdmissions} entry ${table.includedAdmissions == 1 ? 'pass' : 'passes'}', key: Key('table-passes-${table.id}'), style: theme.textTheme.bodySmall)),
             if (extras.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(extras.join(' · '), style: theme.textTheme.bodySmall)),
+            if (table.amenities != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(table.amenities!, key: Key('table-amenities-${table.id}'), style: theme.textTheme.bodySmall)),
+            if (table.policyNote != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(table.policyNote!, key: Key('table-policy-${table.id}'), style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
             const SizedBox(height: 8),
             Row(
               children: [

@@ -1,3 +1,5 @@
+import 'package:bottles_up_user/core/ui/bu_kit.dart';
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -86,7 +88,8 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
         final reelsOn = ref.watch(featureOnProvider(Feature.reels));
         return Scaffold(
           appBar: AppBar(
-            title: const Text('BottlesUp'),
+            titleSpacing: BuSpace.page,
+            title: const BuWordmark(height: 28),
             actions: [
               if (reelsOn) IconButton(key: const Key('open-reels'), tooltip: 'Reels', icon: const Icon(Icons.play_circle_outline), onPressed: () => context.push('/reels')),
               IconButton(key: const Key('open-search'), tooltip: 'Find people', icon: const Icon(Icons.search), onPressed: () => context.push('/people')),

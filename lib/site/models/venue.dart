@@ -237,6 +237,23 @@ Bottle? parseBottle(Map<String, dynamic> row, {String? venueId}) {
   );
 }
 
+/// The most the website keeps of the words a guest asks for on a bottle sign (`create-table-booking-checkout` cuts the rest off).
+const int bottleSignMaxLength = 24;
+
+/// Whether a guest can ask for words on a bottle sign here: the club turns signs on for every bottle (`site_venues.sign_mode` 'all') or for the ones it picks
+/// ('selected', `site_bottles.sign_eligible`). Off is the default.
+class SignOffer {
+  const SignOffer({this.allBottles = false, this.bottleIds = const {}});
+
+  static const SignOffer none = SignOffer();
+
+  final bool allBottles;
+  final Set<String> bottleIds;
+
+  /// True when a sign can come with at least one of these bottles.
+  bool coversAny(Iterable<String> chosen) => chosen.any((id) => allBottles || bottleIds.contains(id));
+}
+
 /// A venue that takes table bookings (`site_venues`), with its table types and booking times when they were read with it.
 class Venue {
   const Venue({
@@ -246,6 +263,7 @@ class Venue {
     required this.bottlePaymentMode,
     required this.depositIsCredit,
     required this.showBottleImages,
+    this.depositTerms,
     this.slug,
     this.description,
     this.address,
@@ -297,6 +315,10 @@ class Venue {
   final int taxRateBps;
   final BottlePaymentMode bottlePaymentMode;
   final bool depositIsCredit;
+
+  /// What the venue's deposit is for (`site_venues.deposit_terms`, as the website keeps it): when it is a combination, only its credit share counts toward the bottle bill. Null when
+  /// the venue never set any. Read it with `creditedDepositCents`.
+  final Object? depositTerms;
   final bool showBottleImages;
 
   /// The first and last night bookings are taken for, when the venue set a window.
@@ -364,6 +386,7 @@ Venue? parseVenue(Map<String, dynamic> row) {
     taxRateBps: readInt(row['tax_rate_bps']) ?? 0,
     bottlePaymentMode: BottlePaymentMode.fromDb(row['bottle_payment_mode']),
     depositIsCredit: row['deposit_is_credit'] == true,
+    depositTerms: row['deposit_terms'],
     showBottleImages: row['show_bottle_images'] != false,
     bookingStart: readDay(row['booking_start_date']),
     bookingEnd: readDay(row['booking_end_date']),

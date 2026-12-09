@@ -11,7 +11,7 @@ class VenuesService {
   final SupabaseClient _db;
 
   static const String _venueColumns = 'id, name, slug, description, address, cover_image_url, gallery, category, phone, website_url, hours_note, dress_code, capacity, music_genres, '
-      'tax_rate_bps, show_bottle_images, bottle_payment_mode, deposit_is_credit, booking_start_date, booking_end_date';
+      'tax_rate_bps, show_bottle_images, bottle_payment_mode, deposit_is_credit, deposit_terms, booking_start_date, booking_end_date';
   static const String _tableColumns = 'id, venue_id, name, description, max_guests, min_guests, min_spend_cents, deposit_cents, currency, inventory_count, image_url, badge_label, is_featured, '
       'floor_id, pos_x, pos_y, width, height, pricing_mode, hourly_rate_cents, min_hours, table_view, privacy_level, seating_type, amenities, policy_note, included_admissions, sort_order';
   static const String _slotColumns = 'id, venue_id, day_of_week, start_time, label';
@@ -72,6 +72,24 @@ class VenuesService {
     } catch (error) {
       logProblem('load bottles', error);
       throw SiteException(loadFailedMessage('the bottle menu'));
+    }
+  }
+
+  /// Whether a sign can be asked for here. Read on its own rather than with the venue: if it cannot be read, no sign is offered and nothing else is affected.
+  Future<SignOffer> signOffer(String venueId) async {
+    try {
+      final venue = await _db.from('site_venues').select('sign_mode').eq('id', venueId).maybeSingle();
+      final mode = venue?['sign_mode'];
+      if (mode == 'all') return const SignOffer(allBottles: true);
+      if (mode != 'selected') return SignOffer.none;
+      final rows = await _db.from('site_bottles').select('id, sign_eligible').eq('venue_id', venueId);
+      return SignOffer(bottleIds: {
+        for (final r in rows)
+          if (r['sign_eligible'] == true && r['id'] is String) r['id'] as String,
+      });
+    } catch (error) {
+      logProblem('load bottle sign setting', error);
+      return SignOffer.none;
     }
   }
 

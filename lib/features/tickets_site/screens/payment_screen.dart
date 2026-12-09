@@ -5,9 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_tokens.dart';
 import '../../../site/models/checkout.dart';
-import '../../../site/models/features.dart';
 import '../../../site/money.dart';
+import '../../../site/models/features.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../../site/site_error.dart';
 import '../../../site/rules/table_rules.dart';
@@ -147,7 +148,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
     go(context);
   }
 
-  /// To the Bookings tab, on the side that was just paid for. A table that was just booked opens its own page (the night, the guests, the bottles), found by its confirmation code.
+  /// To My Night, on the side that was just paid for. A table that was just booked opens its own page (the night, the guests, the bottles), found by its confirmation code.
   Future<void> _openBookings(BuildContext c) async {
     final isTable = widget.args.kind == PaymentKind.table;
     ref.read(bookingsSegmentProvider.notifier).state = isTable ? BookingsSegment.tables : BookingsSegment.tickets;
@@ -171,7 +172,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
     if (bookingId != null) {
       c.push('/bookings/$bookingId');
     } else if (social) {
-      // The social layout has no Bookings tab: the tickets are a page of their own.
+      // The social layout has no My Night tab, so it opens as a page. The classic layout has the tab, chosen above.
       c.push('/me/bookings');
     }
   }
@@ -222,7 +223,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
     return SingleChildScrollView(
       child: Column(
         children: [
-          const Icon(Icons.check_circle, size: 56, color: Colors.green, key: Key('payment-done')),
+          Icon(Icons.check_circle, size: 56, color: context.bu.green, key: const Key('payment-done')),
           const SizedBox(height: 12),
           Text('You are going!', style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
@@ -251,7 +252,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
     return SingleChildScrollView(
       child: Column(
         children: [
-          const Icon(Icons.check_circle, size: 56, color: Colors.green, key: Key('payment-done')),
+          Icon(Icons.check_circle, size: 56, color: context.bu.green, key: const Key('payment-done')),
           const SizedBox(height: 12),
           Text('Your table is booked!', style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
@@ -273,7 +274,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
           if (b.dueAtVenueCents > 0) line('To pay at the club', money(b.dueAtVenueCents), 'paid-due', bold: true),
           if (b.customerEmail.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('We also sent it to ${b.customerEmail}.', style: theme.textTheme.bodySmall)),
           const SizedBox(height: 20),
-          FilledButton(key: const Key('view-bookings'), onPressed: _viewTickets, child: const Text('View my bookings')),
+          FilledButton(key: const Key('view-bookings'), onPressed: _viewTickets, child: const Text('View in My Night')),
         ],
       ),
     );
@@ -302,13 +303,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
         const SizedBox(height: 12),
         Text('We have not seen your payment yet', key: const Key('payment-stalled'), style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
         const SizedBox(height: 6),
-        const Text('If you paid, it will appear in Bookings within a minute or two, and we will email it. If you did not pay, you can try again.', textAlign: TextAlign.center),
+        const Text('If you paid, it will appear in My Night within a minute or two, and we will email it. If you did not pay, you can try again.', textAlign: TextAlign.center),
         const SizedBox(height: 20),
         FilledButton(key: const Key('payment-check-again'), onPressed: () {
           setState(() => _phase = _Phase.waiting);
           _check();
         }, child: const Text('Check again')),
-        TextButton(key: const Key('payment-my-tickets'), onPressed: _viewTickets, child: const Text('Go to my bookings')),
+        TextButton(key: const Key('payment-my-tickets'), onPressed: _viewTickets, child: const Text('Go to My Night')),
         TextButton(key: const Key('payment-back'), onPressed: _back, child: const Text('Back to the event')),
       ],
     );

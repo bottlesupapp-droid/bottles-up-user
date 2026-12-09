@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/ui/bu_kit.dart';
 import '../../../site/models/my_night.dart';
 import '../../../site/models/table_booking.dart';
 import '../../../site/money.dart';
@@ -71,10 +72,10 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
               children: [
                 Expanded(child: Text('${l.displayName} × ${l.quantity}')),
                 // Payment and service are two different things: paid or not, and where the venue has got to with it.
-                Chip(key: Key('bottle-pay-${l.id}'), label: Text(l.dueAtClub ? 'Pay at the club' : 'Paid'), visualDensity: VisualDensity.compact),
+                BuStatusPill(l.dueAtClub ? 'Pay at the club' : 'Paid', key: Key('bottle-pay-${l.id}'), tone: l.dueAtClub ? BuTone.attention : BuTone.good),
                 if (l.serviceLabel != null) ...[
                   const SizedBox(width: 6),
-                  Chip(key: Key('bottle-service-${l.id}'), label: Text(l.serviceLabel!), visualDensity: VisualDensity.compact),
+                  BuStatusPill(l.serviceLabel!, key: Key('bottle-service-${l.id}')),
                 ],
               ],
             ),

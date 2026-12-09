@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/flyer.dart';
 import '../../../site/models/site_event.dart';
 import '../../../site/rules/event_rules.dart';
@@ -20,7 +21,7 @@ class EventCard extends StatelessWidget {
     return Card(
       key: Key('event-${event.id}'),
       clipBehavior: Clip.antiAlias,
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.only(bottom: BuSpace.m + 2),
       child: InkWell(
         onTap: onTap,
         child: Column(
@@ -36,8 +37,8 @@ class EventCard extends StatelessWidget {
                     child: Container(
                       key: const Key('event-live'),
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(color: theme.colorScheme.primary, borderRadius: BorderRadius.circular(20)),
-                      child: const Text('Happening now', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12)),
+                      decoration: BoxDecoration(color: context.bu.orange, borderRadius: BorderRadius.circular(BuRadius.pill)),
+                      child: Text('Happening now', style: TextStyle(color: context.bu.onOrange, fontWeight: FontWeight.w700, fontSize: 12)),
                     ),
                   ),
               ],

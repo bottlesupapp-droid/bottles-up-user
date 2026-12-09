@@ -1,3 +1,5 @@
+import 'package:bottles_up_user/core/ui/bu_kit.dart';
+import 'package:bottles_up_user/core/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -117,7 +119,7 @@ class _ProfileView extends ConsumerWidget {
         child: ListView(
           key: const Key('social-profile'),
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+          padding: const EdgeInsets.fromLTRB(BuSpace.page, BuSpace.s, BuSpace.page, 96),
           children: [
             if (p.suspended)
               Container(
@@ -129,7 +131,7 @@ class _ProfileView extends ConsumerWidget {
               ),
             if (p.coverUrl != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: NetworkPicture(url: p.coverUrl, height: 130, width: double.infinity)),
             Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              ProfileAvatar(profile: p, size: 84),
+              BuRing(child: ProfileAvatar(profile: p, size: 78)),
               const SizedBox(width: 16),
               Expanded(
                 child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [

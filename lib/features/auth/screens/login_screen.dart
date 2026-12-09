@@ -2,9 +2,10 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/ui/bu_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import '../providers/auth_provider.dart';
@@ -75,9 +76,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _handleLogin() async {
     if (!_acceptTerms) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please accept the terms and conditions'),
-          backgroundColor: Colors.red,
+        SnackBar(
+          content: const Text('Please accept the terms and conditions'),
+          backgroundColor: context.bu.red,
         ),
       );
       return;
@@ -111,7 +112,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       } else if (remaining <= 2 && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text('$remaining attempt${remaining == 1 ? '' : 's'} left before 15-min lockout'),
-          backgroundColor: Colors.orange,
+          backgroundColor: context.bu.amber,
         ));
       }
     } else if (newState.value == true) {
@@ -123,9 +124,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // A first Google or Apple sign-in makes the account, so the terms are accepted here exactly as for the e-mail buttons.
     if (!_acceptTerms) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please accept the terms and conditions'),
-          backgroundColor: Colors.red,
+        SnackBar(
+          content: const Text('Please accept the terms and conditions'),
+          backgroundColor: context.bu.red,
         ),
       );
       return;
@@ -144,7 +145,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('$provider login failed: ${result.error}'),
-          backgroundColor: Colors.red,
+          backgroundColor: context.bu.red,
         ),
       );
     }
@@ -173,7 +174,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               right: -100,
               child: _BlurredCircle(
                 size: size.width * 0.7,
-                color: colorScheme.primary,
+                color: context.bu.orange,
               ),
             ),
             Positioned(
@@ -181,7 +182,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               left: -80,
               child: _BlurredCircle(
                 size: size.width * 0.6,
-                color: colorScheme.primary,
+                color: context.bu.orange,
               ),
             ),
             
@@ -202,23 +203,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             const SizedBox(height: 48),
                             
                             // Logo or App Name
-                            Center(
-                              child: Text(
-                                'BottlesUp',
-                                style: GoogleFonts.syne(
-                                  fontSize: 36,
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.primary,
-                                ),
-                              ),
-                            ),
+                            const Center(child: BuWordmark(height: 44)),
                             
                             const SizedBox(height: 16),
                             
                             Text(
                               'Welcome Back',
                               style: Theme.of(context).textTheme.headlineSmall!.copyWith(
-                                color: Colors.white.withValues(alpha: 0.4),
+                                color: context.bu.muted,
                               ),
                               textAlign: TextAlign.center,
                             ),
@@ -233,7 +225,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 hintText: 'your.email@example.com',
                                 prefixIcon: const Icon(Iconsax.sms),
                                 border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(BuRadius.control),
                                 ),
                               ),
                               keyboardType: TextInputType.emailAddress,
@@ -251,7 +243,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 hintText: '••••••••',
                                 prefixIcon: const Icon(Iconsax.lock),
                                 border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(BuRadius.control),
                                 ),
                                 suffixIcon: IconButton(
                                   icon: Icon(
@@ -391,12 +383,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 16),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(BuRadius.control),
                                 ),
                               ),
                               child: authState.isLoading
                                   ? LoadingAnimationWidget.inkDrop(
-                                      color: Colors.white,
+                                      color: context.bu.onOrange,
                                       size: 24,
                                     )
                                   : Text(_lockoutRemaining != null
@@ -428,7 +420,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(BuRadius.control),
                                 ),
                                 side: BorderSide(
                                   color: Theme.of(context).colorScheme.outline,

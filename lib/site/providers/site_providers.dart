@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/age/social_age.dart';
 import '../models/billing.dart';
+import '../models/event_place.dart';
 import '../models/features.dart';
 import '../models/hire.dart';
 import '../models/hiring.dart';
@@ -20,12 +22,15 @@ import '../models/site_contact.dart';
 import '../models/table_booking.dart';
 import '../models/venue.dart';
 import '../models/ticket_order.dart';
+import '../services/avatar_service.dart';
+import '../services/account_email_service.dart';
 import '../services/account_service.dart';
 import '../services/profile_completion_service.dart';
 import '../services/billing_service.dart';
 import '../services/booking_actions_service.dart';
 import '../services/caption_ideas_service.dart';
 import '../services/features_service.dart';
+import '../services/event_people_service.dart';
 import '../services/inbox_service.dart';
 import '../services/jobs_service.dart';
 import '../services/recognition_service.dart';
@@ -58,9 +63,18 @@ final guestPassesServiceProvider = Provider<GuestPassesService>((ref) => GuestPa
 final bookingActionsServiceProvider = Provider<BookingActionsService>((ref) => BookingActionsService(ref.watch(siteClientProvider)));
 final siteContactServiceProvider = Provider<SiteContactService>((ref) => SiteContactService(ref.watch(siteClientProvider)));
 final accountServiceProvider = Provider<AccountService>((ref) => AccountService(ref.watch(siteClientProvider)));
+final avatarServiceProvider = Provider<AvatarService>((ref) => AvatarService(ref.watch(siteClientProvider)));
 final profileCompletionServiceProvider = Provider<ProfileCompletionService>((ref) => ProfileCompletionService(ref.watch(siteClientProvider)));
+final accountEmailServiceProvider = Provider<AccountEmailService>((ref) => AccountEmailService(ref.watch(siteClientProvider)));
+
+/// Signed in, but with no e-mail address (a phone sign-in). Buying, and seeing what was bought, both go by the account's confirmed address, so such an account is asked for one.
+final needsAccountEmailProvider = Provider.autoDispose<bool>((ref) {
+  final user = ref.watch(siteClientProvider).auth.currentUser;
+  return user != null && (user.email ?? '').isEmpty;
+});
 final postsServiceProvider = Provider<PostsService>((ref) => PostsService(ref.watch(siteClientProvider)));
 final reviewsServiceProvider = Provider<ReviewsService>((ref) => ReviewsService(ref.watch(siteClientProvider)));
+final eventPeopleServiceProvider = Provider<EventPeopleService>((ref) => EventPeopleService(ref.watch(siteClientProvider)));
 final inboxServiceProvider = Provider<InboxService>((ref) => InboxService(ref.watch(siteClientProvider)));
 final captionIdeasServiceProvider = Provider<CaptionIdeasService>((ref) => CaptionIdeasService(ref.watch(siteClientProvider)));
 final splitServiceProvider = Provider<SplitService>((ref) => SplitService(ref.watch(siteClientProvider)));
@@ -73,8 +87,18 @@ final socialProfilesServiceProvider = Provider<SocialProfilesService>((ref) => S
 /// Which parts of the app BottlesUp has switched on. Read once per run; a failed read keeps everything new switched off.
 final featuresProvider = FutureProvider<SiteFeatures>((ref) => ref.watch(featuresServiceProvider).features());
 
-/// Is this feature on right now? False while the switches are still loading.
-final featureOnProvider = Provider.family<bool, String>((ref, key) => ref.watch(featuresProvider).valueOrNull?.isOn(key) ?? false);
+/// Is this feature on for this person right now? False while the switches are still loading. Social also needs the phone to have said they
+/// are 18 or over.
+final featureOnProvider = Provider.family<bool, String>((ref, key) {
+  final on = ref.watch(featuresProvider).valueOrNull?.isOn(key) ?? false;
+  return key == Feature.social ? on && ref.watch(socialAgeProvider).confirmed : on;
+});
+
+/// BottlesUp has switched social on, whoever is looking.
+final socialSwitchedOnProvider = Provider<bool>((ref) => ref.watch(featuresProvider).valueOrNull?.isOn(Feature.social) ?? false);
+
+/// Social is switched on but this person has not been found old enough: closed to them.
+final socialAgeLockedProvider = Provider<bool>((ref) => ref.watch(socialSwitchedOnProvider) && !ref.watch(socialAgeProvider).confirmed);
 
 /// Every profile the signed-in person may act as, their own first. Forget it when someone signs out ([resetSocialState]).
 final myProfilesProvider = FutureProvider<List<SocialProfile>>((ref) => ref.watch(socialProfilesServiceProvider).myProfiles());
@@ -84,6 +108,7 @@ final selectedProfileIdProvider = StateProvider<String?>((ref) => null);
 
 /// The profile the person is acting as now: the one they picked while they still may, otherwise their own. Null while the list loads or when they have none yet.
 final actorProfileProvider = Provider<SocialProfile?>((ref) {
+  if (ref.watch(socialAgeLockedProvider)) return null;
   final mine = ref.watch(myProfilesProvider).valueOrNull;
   if (mine == null || mine.isEmpty) return null;
   final picked = ref.watch(selectedProfileIdProvider);
@@ -268,6 +293,9 @@ final conversationProvider = FutureProvider.autoDispose.family<Conversation, Con
 /// Which kinds of notification the profile gets.
 final notificationPrefsProvider = FutureProvider.autoDispose.family<Map<String, bool>, String>((ref, actor) => ref.watch(inboxServiceProvider).notificationPrefs(actor));
 
+/// Who may message the person's own profile.
+final messagesFromProvider = FutureProvider.autoDispose.family<MessagesFrom, String>((ref, actor) => ref.watch(inboxServiceProvider).messagesFrom(actor));
+
 /// How many notifications the profile has not read.
 final unreadNotificationsProvider = FutureProvider.autoDispose.family<int, String>((ref, actor) => ref.watch(inboxServiceProvider).unreadNotifications(actor));
 
@@ -284,6 +312,40 @@ final upcomingEventsProvider = FutureProvider.autoDispose<List<SiteEvent>>((ref)
 /// One event with its ticket types.
 final eventProvider = FutureProvider.autoDispose.family<SiteEvent?, String>((ref, id) => ref.watch(siteEventsServiceProvider).event(id));
 
+/// "Your night" and house rules for an event page.
+final eventExtrasProvider = FutureProvider.autoDispose.family<EventExtras, String>((ref, id) => ref.watch(siteEventsServiceProvider).extras(id));
+
+/// Whether an event's address is private and what this person may see of it. Asked again each time a page is opened, so it appears when due.
+final eventPlaceProvider = FutureProvider.autoDispose.family<EventPlace, String>((ref, id) => ref.watch(siteEventsServiceProvider).place(id));
+
+/// The person's own profile (never a business they act as): tickets, and so guest lists, are the person's.
+final ownProfileProvider = Provider<SocialProfile?>((ref) {
+  if (ref.watch(socialAgeLockedProvider)) return null;
+  for (final p in ref.watch(myProfilesProvider).valueOrNull ?? const <SocialProfile>[]) {
+    if (!p.isBusiness && !p.suspended) return p;
+  }
+  return null;
+});
+
+/// Who else is going to an event. Closed while the social side is off or the person has no profile.
+final guestListProvider = FutureProvider.autoDispose.family<GuestList, String>((ref, event) {
+  if (!ref.watch(featureOnProvider(Feature.social))) return const GuestList();
+  final me = ref.watch(ownProfileProvider);
+  if (me == null) return const GuestList();
+  return ref.watch(eventPeopleServiceProvider).guestList(actor: me.id, event: event);
+});
+
+/// The profile of whoever put an event on, when they have one.
+final eventOrganizerProvider = FutureProvider.autoDispose.family<SocialProfile?, String>((ref, event) {
+  if (!ref.watch(featureOnProvider(Feature.social))) return null;
+  final me = ref.watch(ownProfileProvider);
+  if (me == null) return null;
+  return ref.watch(eventPeopleServiceProvider).organizer(actor: me.id, event: event);
+});
+
+/// Is the person shown on guest lists?
+final onGuestListsProvider = FutureProvider.autoDispose.family<bool, String>((ref, actor) => ref.watch(eventPeopleServiceProvider).shownOnGuestLists(actor));
+
 /// The signed-in person's paid and refunded orders of tickets.
 /// The published venues with tables, for the Tables tab.
 final venuesProvider = FutureProvider.autoDispose<List<Venue>>((ref) => ref.watch(venuesServiceProvider).venues());
@@ -293,6 +355,8 @@ final venueProvider = FutureProvider.autoDispose.family<Venue?, String>((ref, id
 final venueFloorsProvider = FutureProvider.autoDispose.family<List<Floor>, String>((ref, venueId) => ref.watch(venuesServiceProvider).floors(venueId));
 
 final venueBottlesProvider = FutureProvider.autoDispose.family<List<Bottle>, String>((ref, venueId) => ref.watch(venuesServiceProvider).bottles(venueId));
+
+final venueSignOfferProvider = FutureProvider.autoDispose.family<SignOffer, String>((ref, venueId) => ref.watch(venuesServiceProvider).signOffer(venueId));
 
 final venueRefundPolicyProvider = FutureProvider.autoDispose.family<RefundPolicy?, String>((ref, venueId) => ref.watch(venuesServiceProvider).refundPolicy(venueId));
 
@@ -371,6 +435,8 @@ final guestRosterProvider = FutureProvider.autoDispose.family<GuestRoster, Strin
 final siteContactProvider = FutureProvider.autoDispose<SiteContact>((ref) => ref.watch(siteContactServiceProvider).load());
 
 final myTicketOrdersProvider = FutureProvider.autoDispose<List<TicketOrder>>((ref) => ref.watch(myTicketsServiceProvider).orders());
+
+final ticketRefundProvider = FutureProvider.autoDispose.family<TicketRefund?, String>((ref, orderId) => ref.watch(myTicketsServiceProvider).refundState(orderId));
 
 /// Who is buying: the account's own name, e-mail address and phone, to put on the order. The e-mail is the signed-in account's verified address, because the database shows a person
 /// only the orders made with that address.

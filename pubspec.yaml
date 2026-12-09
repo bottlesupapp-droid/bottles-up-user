@@ -40,6 +40,10 @@ dependencies:
   cached_network_image: ^3.4.1
   clock: ^1.1.1
   video_player: ^2.11.1
+  add_2_calendar: 3.0.1
+  image: ^4.13.1
+  # Remembers that the phone said this person is 18 or over (already part of the app through supabase_flutter).
+  shared_preferences: ^2.5.3
 
 dev_dependencies:
   flutter_test:
@@ -56,6 +60,7 @@ flutter:
     - assets/
     - assets/app_logo.jpg
     - assets/app_logo.svg
+    - assets/brand/
 
   fonts:
     - family: Inter

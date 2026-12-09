@@ -16,7 +16,7 @@ const List<DataSection> dataCollected = [
   DataSection('Your tickets and bookings', [
     'The tickets you buy, the tables you book, the bottles you order and what you paid.',
     'The name and e-mail address of each guest you invite: their ticket is sent there.',
-    'The reason you give when you ask a venue for a refund or report a problem with a payment.',
+    'The reason you give when you ask for a refund on a table or a ticket, or report a problem with a payment.',
     'If you ask friends to pay their share of your table, who you asked, how much and whether they paid. If a friend asks you, the host\'s first name, the venue, the night and your share, and your payment.',
   ]),
   DataSection('Hiring professionals', [
@@ -43,6 +43,7 @@ const List<DataSection> dataCollected = [
   ]),
   DataSection('Your profile', [
     'A username, and if you add them a short bio, your city, links to your pages and up to ten interests. Your profile is public unless you make it private in Privacy settings.',
+    'Only if you turn on "Show me on guest lists": where an event shows who is going, other people with a ticket for it can see your name, username and picture. A private account is shown only to people who follow it. It is off until you turn it on.',
     'If you open a business profile (a DJ, a photographer, an event group), its name, its category and the same details.',
   ]),
   DataSection('Photos and videos', [
@@ -70,6 +71,7 @@ const List<DataSection> dataCollected = [
   ]),
   DataSection('On your phone', [
     'Your sign-in is kept on your phone so you stay signed in, until you sign out.',
+    'If you open the social side, your phone is asked whether you are 18 or over. Only a "yes" is remembered, on your phone, and it is not sent to BottlesUp. Your birth date is not shared.',
   ]),
   DataSection('Deleting it', [
     'Profile > Delete account removes your sign-in, your profiles and everything you posted, wrote, sent or saved, and your pictures and videos. Records of payments already made are kept.',

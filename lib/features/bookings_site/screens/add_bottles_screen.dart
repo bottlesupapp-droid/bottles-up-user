@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/checkout.dart';
 import '../../../site/models/venue.dart';
@@ -230,7 +231,7 @@ class _AddBottlesScreenState extends ConsumerState<AddBottlesScreen> with Widget
     String money(int c) => formatMoney(c);
     return ListView(
       key: const Key('add-bottles-form'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      padding: const EdgeInsets.fromLTRB(BuSpace.page, BuSpace.l, BuSpace.page, 40),
       children: [
         for (final b in list) BottleTile(bottle: b, showImage: v.showBottleImages, quantity: _cart[b.id] ?? 0, onChanged: (n) => setState(() => n <= 0 ? _cart.remove(b.id) : _cart[b.id] = n)),
         if (subtotal > 0) ...[
@@ -291,7 +292,7 @@ class _AddBottlesScreenState extends ConsumerState<AddBottlesScreen> with Widget
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.check_circle, size: 56, color: Colors.green, key: Key('addon-done')),
+          Icon(Icons.check_circle, size: 56, color: context.bu.green, key: const Key('addon-done')),
           const SizedBox(height: 12),
           Text(_paidNow ? 'Your bottles are paid and added' : 'Your bottles are ordered', style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
           const SizedBox(height: 6),
