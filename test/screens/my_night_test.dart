@@ -377,6 +377,26 @@ void main() {
       expect(find.byKey(const Key('bottle-service-l3')), findsNothing, reason: 'a status the app does not know is not shown as one it does');
     });
 
+    testWidgets('an order the club has accepted says Accepted, and each stage reads as itself (nothing is shown for a stage the app does not know)', (tester) async {
+      const stages = {
+        'awaiting_prep': 'Order received',
+        'accepted': 'Accepted',
+        'preparing': 'Being prepared',
+        'ready': 'Ready',
+        'picked_up': 'On the way',
+        'served': 'Delivered',
+      };
+      site.tables['site_table_booking_bottles'] = [
+        for (final (i, e) in stages.entries.indexed) bottleLineRow(id: 'st$i', name: 'Bottle $i', service: e.key),
+        bottleLineRow(id: 'unknown', name: 'Unknown stage', service: 'cleaning'),
+      ];
+      await open(tester);
+      for (final (i, e) in stages.entries.indexed) {
+        expect(find.descendant(of: find.byKey(Key('bottle-service-st$i')), matching: find.text(e.value)), findsOneWidget, reason: '${e.key} reads as ${e.value}');
+      }
+      expect(find.byKey(const Key('bottle-service-unknown')), findsNothing);
+    });
+
     testWidgets('a cancelled bottle is not listed as an order', (tester) async {
       site.tables['site_table_booking_bottles'] = [bottleLineRow(cancelledAt: '2099-10-25T10:00:00Z')];
       await open(tester);

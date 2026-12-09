@@ -149,7 +149,7 @@ void main() {
     String? label(String status) => parseBookingBottle(bottleLineRow(service: status))!.serviceLabel;
 
     test('each status the venue uses has a plain label, and one the app does not know has none', () {
-      expect([label('awaiting_prep'), label('preparing'), label('ready'), label('picked_up'), label('served')], ['Order received', 'Being prepared', 'Ready', 'On the way', 'Delivered']);
+      expect([label('awaiting_prep'), label('accepted'), label('preparing'), label('ready'), label('picked_up'), label('served')], ['Order received', 'Accepted', 'Being prepared', 'Ready', 'On the way', 'Delivered']);
       expect(label('mystery'), isNull);
       expect(parseBookingBottle({...bottleLineRow(), 'service_status': null})!.serviceLabel, isNull);
     });

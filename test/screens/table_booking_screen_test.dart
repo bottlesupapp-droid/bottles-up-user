@@ -134,6 +134,23 @@ void main() {
       expect(find.text('Table total (3 hr)'), findsOneWidget);
     });
 
+    testWidgets('the hours stop at twelve (the owner kept the cap), and the total follows them up to it', (tester) async {
+      await open(tester, table: 'tt2');
+      await tester.ensureVisible(find.byKey(const Key('hours-plus')));
+      for (var i = 0; i < 15; i++) {
+        await tester.tap(find.byKey(const Key('hours-plus')), warnIfMissed: false);
+        await tester.pump();
+      }
+      expect(textOf(tester, 'hours'), '12');
+      expect(tester.widget<IconButton>(find.byKey(const Key('hours-plus'))).onPressed, isNull);
+      expect(textOf(tester, 'table-amount'), m(12 * 15000));
+      expect(find.text('Table total (12 hr)'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('hours-minus')));
+      await tester.pump();
+      expect(textOf(tester, 'hours'), '11');
+      expect(tester.widget<IconButton>(find.byKey(const Key('hours-plus'))).onPressed, isNotNull);
+    });
+
     testWidgets('a flat table has no hours', (tester) async {
       await open(tester);
       expect(find.byKey(const Key('hours')), findsNothing);
@@ -419,6 +436,22 @@ void main() {
         await tap(tester, 'pay');
         await settleCalls(tester);
         expect(site.forFunction('create-table-booking-checkout').single.body['hours'], 2);
+      });
+
+      testWidgets('an hourly table at the twelve-hour top sends twelve hours', (tester) async {
+        await open(tester, table: 'tt2');
+        await tester.ensureVisible(find.byKey(const Key('hours-plus')));
+        for (var i = 0; i < 15; i++) {
+          await tester.tap(find.byKey(const Key('hours-plus')), warnIfMissed: false);
+          await tester.pump();
+        }
+        expect(textOf(tester, 'hours'), '12');
+        await toReview(tester);
+        expect(find.text('Table (12 hr)'), findsOneWidget);
+        expect(textOf(tester, 'line-table-value'), m(12 * 15000));
+        await tap(tester, 'pay');
+        await settleCalls(tester);
+        expect(site.forFunction('create-table-booking-checkout').single.body['hours'], 12);
       });
 
       testWidgets('a flat table sends no hours', (tester) async {

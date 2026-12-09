@@ -49,13 +49,15 @@ class BookingBottle {
   final bool isAddon;
   final bool cancelled;
 
-  /// Where the venue has got to with it: `awaiting_prep`, `preparing`, `ready`, `picked_up` or `served`. Separate from whether it is paid.
+  /// Where the venue has got to with it: `awaiting_prep`, `accepted`, `preparing`, `ready`, `picked_up` or `served` (the website's six, in the order an order moves; `accepted` came with its
+  /// migration 20261022100000). Separate from whether it is paid.
   final String? serviceStatus;
   final int deliveredQuantity;
 
   /// What a guest reads for [serviceStatus]. A status this code has not seen is not shown as one it knows.
   String? get serviceLabel => switch (serviceStatus) {
         'awaiting_prep' => 'Order received',
+        'accepted' => 'Accepted',
         'preparing' => 'Being prepared',
         'ready' => 'Ready',
         'picked_up' => 'On the way',
