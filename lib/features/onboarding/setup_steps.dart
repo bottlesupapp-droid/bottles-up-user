@@ -37,16 +37,29 @@ final setupStepsProvider = Provider<SetupSteps>((ref) => setupSteps);
 /// A new account is taken through the steps when it first reaches the home screen. A link to anywhere else is opened as asked.
 String? setupStepsRedirect({required Uri uri, required bool due}) => due && uri.path == '/home' ? setupStepsPath : null;
 
-/// Whether the interests and privacy steps belong to the walkthrough: true once the social side is open to this person (BottlesUp has switched it on and their phone has said they are 18
-/// or over), false once it is known it is not, and null while that is still being found out (the switches are being read, or the remembered age answer is). Watching it is what starts
-/// reading the switches. The screen keeps the first real answer, so a step is never shown and then taken away.
-final setupWithSocialProvider = Provider<bool?>((ref) {
+/// What the walkthrough is made of, as far as the website's switches and the phone's age answer say.
+enum SetupPlan {
+  /// Still being found out (the switches are being read, or the remembered age answer is).
+  unknown,
+
+  /// The social side is switched off: photo, city, done.
+  plain,
+
+  /// The social side is switched on and this person has not been found old enough yet: the walkthrough offers the age check (the phone is asked only when they tap it).
+  askAge,
+
+  /// The social side is open to them (switched on, and the phone has said 18 or over): interests and privacy follow the city.
+  social,
+}
+
+/// Which of those this person gets. Watching it is what starts reading the switches. The screen keeps the first real answer (so a step is never shown and then taken away) and follows it
+/// from there: the age check can only turn [SetupPlan.askAge] into [SetupPlan.social].
+final setupPlanProvider = Provider<SetupPlan>((ref) {
   final features = ref.watch(featuresProvider);
-  if (!features.hasValue && !features.hasError) return null;
-  // Only looked at while social is switched on, so with it off the age check is never started from here.
-  if (ref.watch(socialSwitchedOnProvider)) {
-    final age = ref.watch(socialAgeProvider);
-    if (age.restoring || age.asking) return null;
-  }
-  return ref.watch(featureOnProvider(Feature.social));
+  if (!features.hasValue && !features.hasError) return SetupPlan.unknown;
+  // With social switched off the age check is never started from here and nothing about it is shown.
+  if (!ref.watch(socialSwitchedOnProvider)) return SetupPlan.plain;
+  final age = ref.watch(socialAgeProvider);
+  if (age.restoring || age.asking) return SetupPlan.unknown;
+  return ref.watch(featureOnProvider(Feature.social)) ? SetupPlan.social : SetupPlan.askAge;
 });

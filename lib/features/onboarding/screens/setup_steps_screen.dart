@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/age/social_age.dart';
 import '../../../site/models/features.dart';
 import '../../../site/models/inbox.dart';
 import '../../../site/providers/site_providers.dart';
@@ -12,20 +13,24 @@ import '../../../site/rules/profile_rules.dart';
 import '../../../site/site_error.dart';
 import '../../profile/widgets/choose_photo.dart';
 import '../../profile/widgets/profile_avatar.dart';
+import '../../social/widgets/age_check.dart';
+import '../../social/widgets/username_field.dart';
 import '../setup_social.dart';
 import '../setup_steps.dart';
 
-enum _Step { photo, city, interests, privacy, done }
+enum _Step { photo, city, age, username, interests, privacy, done }
 
-/// What a new account is shown: photo, city, three things to know. Plus interests and privacy while the social side is open to the person; see [setupWithSocialProvider].
+/// What a new account is shown: photo, city, three things to know. See [SetupPlan] for what is added while the social side is switched on: the age check (until the phone has said 18 or
+/// over), then a username (only for an account that has none), interests and privacy.
 const List<_Step> _plainSteps = [_Step.photo, _Step.city, _Step.done];
-const List<_Step> _socialSteps = [_Step.photo, _Step.city, _Step.interests, _Step.privacy, _Step.done];
+const List<_Step> _askSteps = [_Step.photo, _Step.city, _Step.age, _Step.done];
 
-/// How long the city step waits, once the person has moved on from it, to learn whether the social steps follow. After this the walkthrough goes on without them.
+/// How long the city step waits, once the person has moved on from it, to learn which steps follow. After this the walkthrough goes on with the plain ones.
 const Duration _planWait = Duration(seconds: 6);
 
-/// What a new account is shown once: add a photo, say which city you are in, and three things to know. While the social side is open to the person there are two more, between the
-/// city and the end: what they like, and who can see them. Every step can be skipped, and everything can be changed later under Profile.
+/// What a new account is shown once: add a photo, say which city you are in, and three things to know. While the social side is switched on there are more between the city and the end:
+/// the phone's 18+ check (the same one the social side asks for, only when the person taps it), a username if the account has none, what they like, and who can see them. Every step
+/// can be skipped, and everything can be changed later under Profile.
 class SetupStepsScreen extends ConsumerStatefulWidget {
   const SetupStepsScreen({super.key});
 
@@ -36,6 +41,7 @@ class SetupStepsScreen extends ConsumerStatefulWidget {
 class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
   final _city = TextEditingController();
   final _interest = TextEditingController();
+  final _username = TextEditingController();
   _Step _step = _Step.photo;
   String? _photo;
   String? _name;
@@ -43,13 +49,17 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
   bool _busy = false;
   String? _problem;
 
-  /// Whether the two social steps are part of this walkthrough. Null until it is known; then the first answer is kept (the steps are never shown and then taken away) unless the phone's
-  /// age check later says no.
-  bool? _withSocial;
+  /// What the walkthrough is made of. Unknown until the switches and the remembered age answer are; then the first answer is kept (a step is never shown and then taken away). From
+  /// there only two things move it: the age check turning [SetupPlan.askAge] into [SetupPlan.social], and the phone saying no after it had said yes, which ends the social steps.
+  SetupPlan _plan = SetupPlan.unknown;
 
-  /// Continue or Skip was pressed on the city step before [_withSocial] was known: the screen is waiting to learn which step comes next.
+  /// Continue or Skip was pressed on the city step before it was known which step comes next: the screen is waiting to learn that.
   bool _waiting = false;
   Timer? _waitTimer;
+
+  /// The account had no username when it was read, so the username step is part of this walkthrough. Skipping it leaves out interests and privacy, which need one.
+  bool _hadNoUsername = false;
+  bool _usernameSkipped = false;
 
   /// What the social steps started from (null until it has been read), what has been saved since, and what is chosen now.
   SocialStart? _start;
@@ -62,8 +72,10 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
   @override
   void initState() {
     super.initState();
-    _withSocial = ref.read(setupWithSocialProvider);
+    _plan = ref.read(setupPlanProvider);
     _load();
+    // Read what the person has while they are still on the photo, so the steps and their count are known by the time they get to them.
+    if (_plan == SetupPlan.social) Future.microtask(() => mounted ? _loadSocial() : null);
   }
 
   @override
@@ -71,14 +83,32 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
     _waitTimer?.cancel();
     _city.dispose();
     _interest.dispose();
+    _username.dispose();
     super.dispose();
   }
 
   SupabaseClient get _db => ref.read(siteClientProvider);
 
-  List<_Step> get _steps => _withSocial == true ? _socialSteps : _plainSteps;
+  List<_Step> get _steps => switch (_plan) {
+        SetupPlan.unknown || SetupPlan.plain => _plainSteps,
+        SetupPlan.askAge => _askSteps,
+        SetupPlan.social => [
+            _Step.photo,
+            _Step.city,
+            if (_hadNoUsername) _Step.username,
+            if (!_usernameSkipped) ...[_Step.interests, _Step.privacy],
+            _Step.done,
+          ],
+      };
 
   int get _at => _steps.indexOf(_step);
+
+  /// The step after this one, and the one before.
+  _Step get _next => _at < 0 || _at + 1 >= _steps.length ? _Step.done : _steps[_at + 1];
+  _Step get _previous => _at <= 0 ? _Step.photo : _steps[_at - 1];
+
+  /// Whether it is known which steps follow the city: the plan is, and for the social steps so is what the person already has (whether they need a username).
+  bool get _ready => _plan != SetupPlan.unknown && !(_plan == SetupPlan.social && _loadingSocial);
 
   /// What the account already has (a Google sign-in brings a picture). If it cannot be read the steps still work; they just start empty.
   Future<void> _load() async {
@@ -110,11 +140,16 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
     if ((step == _Step.interests || step == _Step.privacy) && _start == null && !_loadingSocial) _loadSocial();
   }
 
-  void _back() => _go(_steps[_at - 1]);
+  void _back() => _go(_previous);
 
-  /// On to the next step. From the city step that is the first one that depends on [_withSocial], so if it is still not known the screen waits for it (a moment, not for ever).
+  /// On to the next step. From the city step that is the first one that depends on the plan, so if it is not known yet the screen waits for it (a moment, not for ever). Skipping the
+  /// username leaves out the steps that need one.
   void _advance() {
-    if (_step == _Step.city && _withSocial == null) {
+    if (_step == _Step.username) {
+      _usernameSkipped = true;
+      return _go(_Step.done);
+    }
+    if (_step == _Step.city && !_ready) {
       setState(() {
         _waiting = true;
         _problem = null;
@@ -122,26 +157,43 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
       _waitTimer?.cancel();
       _waitTimer = Timer(_planWait, () {
         if (!mounted || !_waiting) return;
-        _withSocial ??= false;
-        _go(_steps[_at + 1]);
+        if (_plan == SetupPlan.unknown) _plan = SetupPlan.plain;
+        _go(_next);
       });
       return;
     }
-    _go(_steps[_at + 1]);
+    _go(_next);
   }
 
-  /// The answer to "is the social side open to this person" came in, or changed.
-  void _planChanged(bool? plan) {
-    if (plan == null) return;
-    if (_withSocial == null) {
-      _withSocial = plan;
-      if (_waiting) return _go(_steps[_at + 1]);
-      setState(() {});
-    } else if (_withSocial == true && !plan) {
-      // The phone's age check said no after all: nothing more of the social side is shown, and nothing more of it is saved.
-      _withSocial = false;
-      if (_step == _Step.interests || _step == _Step.privacy) return _go(_Step.done);
-      setState(() {});
+  /// What the person was waiting for has come: go on.
+  void _resumeIfReady() {
+    if (_waiting && _ready) _go(_next);
+  }
+
+  /// The answer to "what is this walkthrough made of" came in, or changed.
+  void _planChanged(SetupPlan plan) {
+    if (plan == SetupPlan.unknown) return;
+    switch (_plan) {
+      case SetupPlan.unknown:
+        _plan = plan;
+        if (plan == SetupPlan.social) _loadSocial();
+        if (_waiting && _ready) return _go(_next);
+        setState(() {});
+      case SetupPlan.askAge:
+        // The phone said 18 or over. Nothing else turns the age check into anything.
+        if (plan != SetupPlan.social) return;
+        _plan = SetupPlan.social;
+        _loadSocial();
+        if (_step == _Step.age) return _go(_Step.interests);
+        setState(() {});
+      case SetupPlan.social:
+        if (plan == SetupPlan.social) return;
+        // The phone said no after it had said yes (it is asked again at each start): nothing more of the social side is shown, and nothing more of it is saved.
+        _plan = SetupPlan.plain;
+        if (const {_Step.username, _Step.interests, _Step.privacy}.contains(_step)) return _go(_Step.done);
+        setState(() {});
+      case SetupPlan.plain:
+        break;
     }
   }
 
@@ -199,16 +251,45 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
       if (!mounted) return;
       setState(() {
         _start = start;
+        _hadNoUsername = !start.hasUsername;
         _interests = [...start.interests];
         _private = start.isPrivate;
         _who = start.who;
         _show = start.onGuestLists;
       });
+      // Interests and privacy need a username: an account with none is asked for one first.
+      if (_hadNoUsername && !_usernameSkipped && (_step == _Step.interests || _step == _Step.privacy)) _go(_Step.username);
     } catch (error) {
       logProblem('read the social profile for setup', error);
       if (mounted) setState(() => _problem = error is SiteException ? error.message : loadFailedMessage('your profile'));
     } finally {
-      if (mounted) setState(() => _loadingSocial = false);
+      if (mounted) {
+        setState(() => _loadingSocial = false);
+        _resumeIfReady();
+      }
+    }
+  }
+
+  /// Gives the account the username that was typed, the way "Set up your profile" does: the website says whether it is free.
+  Future<void> _saveUsername() async {
+    final typed = _username.text.trim();
+    final problem = usernameProblem(typed);
+    if (problem != null) return setState(() => _problem = problem);
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    try {
+      await ref.read(setupSocialServiceProvider).saveUsername(typed);
+      if (!mounted) return;
+      _start = _start?.copyWith(hasUsername: true, detailsDone: true);
+      _usernameSkipped = false;
+      _go(_Step.interests);
+    } catch (error) {
+      logProblem('save the username', error);
+      if (mounted) setState(() => _problem = error is SiteException ? error.message : 'We could not save your username. Try again, or skip it for now.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -270,7 +351,7 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
     // Nothing chosen, or nothing different from what is saved: there is nothing to save.
     if (_sameWords(cleaned.interests, start.interests)) return _advance();
     await _saveSocial('interests', () async {
-      final saved = await ref.read(setupSocialServiceProvider).save(isNew: start.profileId == null, isPrivate: start.isPrivate, interests: cleaned.interests);
+      final saved = await ref.read(setupSocialServiceProvider).save(isNew: start.profileId == null, detailsDone: start.detailsDone, isPrivate: start.isPrivate, interests: cleaned.interests);
       _start = _start!.copyWith(profileId: saved.id, isPrivate: saved.isPrivate, interests: saved.interests);
       _interests = [...saved.interests];
     });
@@ -288,7 +369,7 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
       final social = ref.read(setupSocialServiceProvider);
       // Each part that gets through is remembered at once, so trying again after a failure sends only what is left.
       if (privateChanged || _start!.profileId == null) {
-        final saved = await social.save(isNew: _start!.profileId == null, isPrivate: _private, interests: _start!.interests);
+        final saved = await social.save(isNew: _start!.profileId == null, detailsDone: _start!.detailsDone, isPrivate: _private, interests: _start!.interests);
         _start = _start!.copyWith(profileId: saved.id, isPrivate: saved.isPrivate, interests: saved.interests);
       }
       final id = _start!.profileId!;
@@ -319,25 +400,27 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
   /// The phone's own back button (Android) goes back a step. On the first step it is left to do what it always does, which also closes the crop screen when that is open (it only
   /// opens from the first step). The router never asks a screen that is the only one open, so the button is listened for here.
   Future<bool> _systemBack() async {
-    if (_at == 0) return false;
+    if (_at <= 0) return false;
     if (!_busy) _back();
     return true;
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<bool?>(setupWithSocialProvider, (_, plan) => _planChanged(plan));
+    ref.listen<SetupPlan>(setupPlanProvider, (_, plan) => _planChanged(plan));
     final theme = Theme.of(context);
     final steps = _steps;
-    final at = _at;
+    final at = _at < 0 ? 0 : _at;
+    // How many steps there are is not said until it is known, so the count never changes under the person: not while the plan is still being found out, and not while the age check
+    // (whose answer decides it) or the reading of the account is still to come.
+    final counted = _plan == SetupPlan.plain || (_plan == SetupPlan.social && _start != null);
     return BackButtonListener(
       onBackButtonPressed: _systemBack,
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
           leading: at == 0 ? null : BackButton(key: const Key('setup-back'), onPressed: _busy ? null : _back),
-          // How many steps there are is not said until it is known, so the count never changes under the person.
-          title: Text(_withSocial == null ? 'Step ${at + 1}' : '${at + 1} of ${steps.length}', key: const Key('setup-progress'), style: theme.textTheme.titleSmall),
+          title: Text(counted ? '${at + 1} of ${steps.length}' : 'Step ${at + 1}', key: const Key('setup-progress'), style: theme.textTheme.titleSmall),
           actions: [
             if (_step != _Step.done) TextButton(key: const Key('setup-skip'), onPressed: _busy || _waiting ? null : _advance, child: const Text('Skip')),
           ],
@@ -354,6 +437,8 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
                     ...switch (_step) {
                       _Step.photo => _photoStep(theme),
                       _Step.city => _cityStep(theme),
+                      _Step.age => _ageStep(theme),
+                      _Step.username => _usernameStep(theme),
                       _Step.interests => _interestsStep(theme),
                       _Step.privacy => _privacyStep(theme),
                       _Step.done => _doneStep(theme),
@@ -401,6 +486,27 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
         ),
         const SizedBox(height: 16),
         FilledButton(key: const Key('setup-next'), onPressed: _busy || _waiting ? null : _saveCity, child: Text(_busy ? 'Saving...' : (_waiting ? 'One moment...' : 'Continue'))),
+      ];
+
+  /// The phone's own 18+ check, the one the social side asks for ([AgeCheckCard]): the phone is asked only when the person taps its button, only a "yes" is kept (on the phone), and
+  /// anything else leaves the social side closed. They can skip it, or go on after an answer that is not a yes, and finish setting up either way.
+  List<Widget> _ageStep(ThemeData theme) {
+    final age = ref.watch(socialAgeProvider);
+    return [
+      _heading(theme, 'Want to use social?', 'Profiles, posts and messages are for people 18 and over. Your phone can tell us whether you are. You can skip this and do it later.'),
+      const AgeCheckCard(),
+      if (age.answer != null && !age.asking) ...[
+        const SizedBox(height: 16),
+        FilledButton(key: const Key('setup-next'), onPressed: _busy ? null : () => _go(_Step.done), child: const Text('Continue')),
+      ],
+    ];
+  }
+
+  List<Widget> _usernameStep(ThemeData theme) => [
+        _heading(theme, 'Choose a username', 'It is how people find you. You can change it later in Edit profile.'),
+        UsernameField(controller: _username, fieldKey: const Key('setup-username'), enabled: !_busy),
+        const SizedBox(height: 16),
+        FilledButton(key: const Key('setup-next'), onPressed: _busy ? null : _saveUsername, child: Text(_busy ? 'Saving...' : 'Continue')),
       ];
 
   /// The two social steps wait for what the person already has; if it could not be read, they say so and offer to try again (Skip is always there).
