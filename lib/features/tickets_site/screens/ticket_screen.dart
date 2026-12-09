@@ -10,6 +10,7 @@ import '../../../site/providers/site_providers.dart';
 import '../../../site/site_config.dart';
 import '../../../site/site_error.dart';
 import '../../../site/when.dart';
+import '../../discover/widgets/private_address.dart';
 import '../widgets/ticket_qr.dart';
 import '../widgets/ticket_refund_section.dart';
 
@@ -140,6 +141,7 @@ class _TicketScreenState extends ConsumerState<TicketScreen> {
           const SizedBox(height: 8),
           Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(key: const Key('ticket-maps'), onPressed: () => ref.read(urlOpenerProvider)(mapsSearchUri(o.address!)), icon: const Icon(Icons.directions_outlined), label: const Text('Directions'))),
         ],
+        if (!o.isRefunded && o.address == null && o.eventId != null && !o.isPast(now)) PrivateAddress(eventId: o.eventId!, heading: 'Getting there'),
         if (usable && o.isNonTransferable) ...[
           const SizedBox(height: 16),
           Text('This ticket stays with you. The door will ask for a 6-digit code that we email to you.', style: theme.textTheme.bodyMedium),

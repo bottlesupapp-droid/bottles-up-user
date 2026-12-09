@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/billing.dart';
+import '../models/event_place.dart';
 import '../models/features.dart';
 import '../models/hire.dart';
 import '../models/hiring.dart';
@@ -301,6 +302,9 @@ final eventProvider = FutureProvider.autoDispose.family<SiteEvent?, String>((ref
 
 /// "Your night" and house rules for an event page.
 final eventExtrasProvider = FutureProvider.autoDispose.family<EventExtras, String>((ref, id) => ref.watch(siteEventsServiceProvider).extras(id));
+
+/// Whether an event's address is private and what this person may see of it. Asked again each time a page is opened, so it appears when due.
+final eventPlaceProvider = FutureProvider.autoDispose.family<EventPlace, String>((ref, id) => ref.watch(siteEventsServiceProvider).place(id));
 
 /// The person's own profile (never a business they act as): tickets, and so guest lists, are the person's.
 final ownProfileProvider = Provider<SocialProfile?>((ref) {
