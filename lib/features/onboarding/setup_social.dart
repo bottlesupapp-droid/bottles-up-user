@@ -88,17 +88,19 @@ class SetupSocial {
   /// What the person already has. A failed read is thrown, never guessed: saving over a private account with the default "public" would be worse than saving nothing.
   /// [messages] says whether "who can message me" is on (it is only read, and only shown, then).
   Future<SocialStart> load({required bool messages}) async {
-    SocialProfile? own;
-    for (final p in await _profiles.myProfiles()) {
-      if (!p.isBusiness) {
-        own = p;
-        break;
-      }
-    }
+    final own = await ownProfile();
     if (own == null) return SocialStart(hasUsername: await _hasUsername());
     final who = messages ? await _inbox.messagesFrom(own.id) : MessagesFrom.everyone;
     final show = await _people.shownOnGuestLists(own.id);
     return SocialStart(profileId: own.id, isPrivate: own.isPrivate, interests: own.interests, who: who, onGuestLists: show);
+  }
+
+  /// The person's own (not a business) social profile as it is right now, or null if they have none. Read afresh each time; a failed read is thrown, never read as "none".
+  Future<SocialProfile?> ownProfile() async {
+    for (final p in await _profiles.myProfiles()) {
+      if (!p.isBusiness) return p;
+    }
+    return null;
   }
 
   /// Whether the account has a username yet. A failed read is thrown: asking someone for one they already have would be worse than waiting.

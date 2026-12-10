@@ -64,8 +64,8 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
   /// What the social steps started from (null until it has been read), what has been saved since, and what is chosen now.
   SocialStart? _start;
 
-  /// Interests chosen (and Continue pressed) while the person still has no social profile. They wait here and are saved with the privacy step, so that the profile is never made (public,
-  /// the website's own default) before the person has seen the choice of who can see them. Null: nothing is waiting.
+  /// Interests chosen (and Continue pressed) while the person still has no social profile. They wait here and are saved with the privacy step (with the person's choice there, or private if
+  /// they skip it), so that the profile is never made public before the person has seen the choice of who can see them. Null: nothing is waiting.
   List<String>? _interestsWaiting;
   bool _loadingSocial = false;
   List<String> _interests = [];
@@ -169,9 +169,10 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
     _go(_next);
   }
 
-  /// The Skip button. Skipping the privacy step leaves its own choices alone, but interests that were chosen for a profile that does not exist yet are not thrown away: the profile is made
-  /// with the website's own defaults, as it would have been had they been saved on the step before. If that cannot be done the person is told, the interests are let go, and the next Skip
-  /// goes on: Skip never traps anyone.
+  /// The Skip button. Skipping the privacy step leaves its own switches alone, but interests that were chosen for a profile that does not exist yet are not thrown away: the profile is made
+  /// PRIVATE, because a person who did not answer "who can see you?" has not agreed to be seen (the website's own default, public, is only used when the person chose it by pressing
+  /// Continue). A profile that exists already, including one made meanwhile on another phone, is left exactly as it is. If it cannot be done the person is told, the interests are let go,
+  /// and the next Skip goes on: Skip never traps anyone.
   Future<void> _skip() async {
     final waiting = _interestsWaiting;
     final start = _start;
@@ -181,8 +182,14 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
       _problem = null;
     });
     try {
-      final saved = await ref.read(setupSocialServiceProvider).save(isNew: true, detailsDone: start.detailsDone, isPrivate: start.isPrivate, interests: waiting);
-      _start = _start!.copyWith(profileId: saved.id, isPrivate: saved.isPrivate, interests: saved.interests);
+      final social = ref.read(setupSocialServiceProvider);
+      final existing = await social.ownProfile();
+      if (existing == null) {
+        final saved = await social.save(isNew: true, detailsDone: start.detailsDone, isPrivate: true, interests: waiting);
+        _start = _start!.copyWith(profileId: saved.id, isPrivate: saved.isPrivate, interests: saved.interests);
+      } else {
+        _start = _start!.copyWith(profileId: existing.id, isPrivate: existing.isPrivate, interests: existing.interests);
+      }
       _interestsWaiting = null;
       if (!mounted) return;
       ref.invalidate(myProfilesProvider);
