@@ -51,4 +51,41 @@ class AvatarService {
       logProblem('remove old photo', error);
     }
   }
+
+  /// Deletes every picture this person has in the bucket, for when the whole account is deleted. The website's `delete-account` removes the sign-in, the profile row and the social
+  /// files, but not these; the bucket is public, so a picture left behind stays open to anyone who has its address, and only its owner may remove it. So this must run BEFORE the
+  /// account goes. The person's own folder is listed (that also finds a file an earlier failed save left behind); when storage will not list it, the pictures the profile and the
+  /// sign-in point at are removed instead. Never throws: a picture that could not be removed must not stop an account being deleted.
+  Future<void> discardAll() async {
+    final user = _db.auth.currentUser;
+    if (user == null) return;
+    final folder = avatarFolder(user.id);
+    final paths = <String>{};
+    try {
+      final files = await _db.storage.from(avatarBucket).list(path: folder.substring(0, folder.length - 1), searchOptions: const SearchOptions(limit: 1000));
+      // A folder inside it has no id; nothing but plain files of this person's folder is ever asked for.
+      for (final f in files) {
+        if (f.id != null && f.name.isNotEmpty && !f.name.contains('/')) paths.add('$folder${f.name}');
+      }
+    } catch (error) {
+      logProblem('list the photos', error);
+    }
+    final pointedAt = <Object?>[user.userMetadata?['avatar_url']];
+    try {
+      final row = await _db.from('profiles').select('avatar_url').eq('id', user.id).maybeSingle();
+      pointedAt.add(row?['avatar_url']);
+    } catch (error) {
+      logProblem('read the photo address', error);
+    }
+    for (final url in pointedAt) {
+      final path = ownAvatarPath(url is String ? url : null, user.id);
+      if (path != null) paths.add(path);
+    }
+    if (paths.isEmpty) return;
+    try {
+      await _db.storage.from(avatarBucket).remove(paths.toList());
+    } catch (error) {
+      logProblem('remove the photos', error);
+    }
+  }
 }

@@ -44,6 +44,14 @@ String? phoneProblem(String? value) {
   return null;
 }
 
+/// What is wrong with a phone number typed into one box, as on Edit profile: the same count of digits "Finish your profile" asks for ([phoneProblem]), written only with what a phone
+/// number is written with (digits, spaces, dashes, dots, brackets, and a "+" at the start). Null when it is fine.
+String? phoneTypedProblem(String? value) {
+  final problem = phoneProblem(value);
+  if (problem != null) return problem;
+  return RegExp(r'^\+?[\d\s\-\.\(\)]+$').hasMatch(value!.trim()) ? null : 'Please enter a valid phone number';
+}
+
 /// The number as it is stored: the country's dialling code, then the digits typed (the same shape the sign-up form has always written).
 String phoneFor(Country country, String typed) => '${country.phoneCode}${digitsOf(typed)}';
 

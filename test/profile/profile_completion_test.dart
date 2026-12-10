@@ -86,6 +86,27 @@ void main() {
       expect(phoneProblem('1234567890123456'), 'That phone number is too long');
     });
 
+    test('typed into one box (Edit profile): the same digits as above, and only what a number is written with', () {
+      for (final ok in ['416 555 0100', '(416) 555-0100', '+1 416-555-0100', '416.555.0100', '5550123', '123456789012345', '  +14165550100 ']) {
+        expect(phoneTypedProblem(ok), isNull, reason: ok);
+      }
+      expect(phoneTypedProblem(''), 'Enter your phone number');
+      expect(phoneTypedProblem(null), 'Enter your phone number');
+      expect(phoneTypedProblem('---- ----'), 'Enter your phone number');
+      expect(phoneTypedProblem('555012'), 'That phone number is too short');
+      expect(phoneTypedProblem('1234567890123456'), 'That phone number is too long');
+      for (final bad in ['call 4165550100', '416-555-0100 ext 5', '4165+550100', '416/555/0100']) {
+        expect(phoneTypedProblem(bad), 'Please enter a valid phone number', reason: bad);
+      }
+    });
+
+    test('whatever Edit profile accepts, the profile gate accepts too', () {
+      for (final typed in ['416 555 0100', '(416) 555-0100', '+1 416-555-0100', '416.555.0100', '5550123', '123456789012345']) {
+        expect(phoneTypedProblem(typed), isNull, reason: typed);
+        expect(phoneProblem(typed), isNull, reason: typed);
+      }
+    });
+
     test('is stored as the dialling code then the digits only', () {
       const canada = Country(name: 'Canada', code: 'CA', phoneCode: '+1');
       expect(phoneFor(canada, '(416) 555-0100'), '+14165550100');

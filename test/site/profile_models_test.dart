@@ -124,6 +124,25 @@ void main() {
     });
   });
 
+  group('profileNameProblem', () {
+    test('a name is needed, and it can be 100 characters', () {
+      expect(profileNameProblem('Dana Lee'), isNull);
+      expect(profileNameProblem('  Dana Lee  '), isNull);
+      expect(profileNameProblem('N' * 100), isNull);
+      expect(profileNameProblem('  ${'N' * 100}  '), isNull, reason: 'spaces round it do not count, the website trims too');
+      expect(profileNameProblem(''), 'Please enter your name');
+      expect(profileNameProblem('   '), 'Please enter your name');
+      expect(profileNameProblem(null), 'Please enter your name');
+    });
+
+    test('101 is too many, counted in characters and not in bytes', () {
+      expect(profileNameProblem('N' * 101), 'Your name can be 100 characters at most.');
+      expect(profileNameProblem('\u00e9' * 100), isNull, reason: 'an accented letter is one character');
+      expect(profileNameProblem('\u{1F600}' * 100), isNull, reason: 'so is an emoji, as the database counts it');
+      expect(profileNameProblem('\u{1F600}' * 101), 'Your name can be 100 characters at most.');
+    });
+  });
+
   group('cleanInterests', () {
     test('tidies like the website', () {
       final r = cleanInterests(['Music ', ' music', 'Dance   floor', '']);

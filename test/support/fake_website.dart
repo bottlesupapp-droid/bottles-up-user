@@ -92,6 +92,13 @@ class FakeWebsite {
   final Set<String> unsignable = {};
   bool failUploads = false;
 
+  /// The files storage lists for a folder of the `media` bucket (the folder as the app asks for it, with no closing slash; a name ending in "/" is a folder inside it), and whether listing is refused.
+  final Map<String, List<String>> mediaFolders = {};
+  bool refuseListing = false;
+
+  /// Whether removing files is refused.
+  bool failRemovals = false;
+
   /// Makes every request fail with this status (a dropped connection is [networkDown]).
   int? failAllWith;
 
@@ -201,7 +208,19 @@ class FakeWebsite {
         final body = jsonDecode(request.body) as Map;
         final paths = [for (final p in body['prefixes'] as List) p as String];
         storageRequests.add(StorageRequest('DELETE', 'remove', null, null, 0, paths));
+        if (failRemovals) return _json(request, 500, {'message': 'storage is down'});
         return _json(request, 200, <Object>[]);
+      }
+      if (request.method == 'POST' && segments[3] == 'list' && segments.length == 5) {
+        final body = jsonDecode(request.body) as Map;
+        final folder = body['prefix'] as String;
+        storageRequests.add(StorageRequest('POST', 'list', folder, null, 0, const []));
+        if (refuseListing) return _json(request, 403, {'message': 'new row violates row-level security policy', 'statusCode': '403', 'error': 'Unauthorized'});
+        return _json(request, 200, [
+          // A name ending in "/" is a folder inside it, which storage lists with no id.
+          for (final name in mediaFolders[folder] ?? const <String>[])
+            {'name': name.replaceAll('/', ''), 'id': name.endsWith('/') ? null : 'id-$name', 'updated_at': null, 'created_at': null, 'last_accessed_at': null, 'metadata': <String, dynamic>{}},
+        ]);
       }
       if (request.method == 'POST' && segments[3] == 'media') {
         // A profile picture; the bucket is kept in the path so a test can tell the two buckets apart.
