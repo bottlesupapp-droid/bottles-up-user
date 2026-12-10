@@ -151,6 +151,25 @@ class FakeWebsite {
           if (r.name == name) r,
       ];
 
+  /// The rows as the real database would hand them back for [select]: a ticket type (`site_ticket_tiers`) embedded in the read comes with only the columns the read names, so a
+  /// column the app forgot to ask for is missing here too, instead of arriving anyway. (Other columns and tables are handed over whole.)
+  List<Map<String, dynamic>> _answerFor(List<Map<String, dynamic>> rows, String select) {
+    final embed = RegExp(r'(?:(\w+):)?site_ticket_tiers\(([^)]*)\)').firstMatch(select);
+    if (embed == null) return rows;
+    final key = embed.group(1) ?? 'site_ticket_tiers';
+    final named = {for (final c in embed.group(2)!.split(',')) c.trim()};
+    Map<String, dynamic> only(Object? tier) => {for (final e in (tier as Map).entries) if (named.contains(e.key)) e.key as String: e.value};
+    return [
+      for (final row in rows)
+        if (row[key] is List)
+          {...row, key: [for (final t in row[key] as List) only(t)]}
+        else if (row[key] is Map)
+          {...row, key: only(row[key])}
+        else
+          row,
+    ];
+  }
+
   http.Response _json(http.Request request, int status, Object? body) =>
       http.Response(jsonEncode(body), status, request: request, headers: {'content-type': 'application/json'});
 
@@ -225,7 +244,7 @@ class FakeWebsite {
       if (failAllWith != null || failTables.contains(table)) return _json(request, failAllWith ?? 500, {'message': 'failed'});
       final select = request.url.queryParameters['select'] ?? '';
       if ((missingColumns[table] ?? const <String>{}).any((c) => RegExp('\\b$c\\b').hasMatch(select))) return _json(request, 400, {'code': '42703', 'message': 'column does not exist'});
-      return _json(request, 200, tables[table] ?? const []);
+      return _json(request, 200, _answerFor(tables[table] ?? const [], select));
     }
     if (segments.length >= 3 && segments[0] == 'functions' && segments[1] == 'v1') {
       final name = segments[2];

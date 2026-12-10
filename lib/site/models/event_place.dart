@@ -10,7 +10,7 @@ class EventPlace {
   final bool hasTicket;
   final bool over;
 
-  /// When the ticket holder starts to see the address.
+  /// When the ticket holder starts to see the address, in the phone's own time.
   final DateTime? showsAt;
 
   /// Only there once the database hands it over.
@@ -26,7 +26,8 @@ EventPlace parseEventPlace(Object? data) {
     isPrivate: true,
     hasTicket: data['has_ticket'] == true,
     over: data['over'] == true,
-    showsAt: at is String ? DateTime.tryParse(at) : null,
+    // The phone's own time, as everywhere else a time from the website is shown (`parseWhen`): left as UTC it would be read out as the wrong hour.
+    showsAt: at is String ? DateTime.tryParse(at)?.toLocal() : null,
     address: address is String && address.trim().isNotEmpty ? address.trim() : null,
   );
 }

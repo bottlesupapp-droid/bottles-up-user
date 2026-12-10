@@ -1700,6 +1700,20 @@
     "type": "boolean",
     "nullable": false,
     "pos": 11
+   },
+   {
+    "name": "sale_starts_at",
+    "type": "timestamp with time zone",
+    "nullable": true,
+    "pos": 12,
+    "added_by_hand": "From website migration 20261128100000_organizer_tickets.sql, not read from production. In production since 10 Dec 2026 (applied and checked by post-flight audit 67)."
+   },
+   {
+    "name": "sale_ends_at",
+    "type": "timestamp with time zone",
+    "nullable": true,
+    "pos": 13,
+    "added_by_hand": "From website migration 20261128100000_organizer_tickets.sql, not read from production. In production since 10 Dec 2026 (applied and checked by post-flight audit 67)."
    }
   ],
   "site_venue_floors": [

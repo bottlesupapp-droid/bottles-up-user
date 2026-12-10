@@ -36,8 +36,11 @@ const int setupMaxInterests = 10;
 /// Said when the website will not make a social profile yet because the account has no username. The walkthrough asks for one first, so this is only seen if it went missing.
 const String setupNeedsUsername = 'Your social profile needs a username first. Go back and choose one, or skip this for now.';
 
-/// Said when the account's name or city is missing, the other two things the website wants before it makes a social profile.
-const String setupNeedsNameAndCity = 'Your social profile needs your name and city first. Go back and add your city, or skip this for now.';
+/// Said when the account's name or city is missing, the other two things the website wants before it makes a social profile: each says only what is really missing. A phone-number
+/// account may have no name (the walkthrough never asks for one; it is under Profile, Edit profile).
+const String setupNeedsCity = 'Your social profile needs your city first. Go back and add your city, or skip this for now.';
+const String setupNeedsName = 'Your social profile needs your name first. Add it under Profile, then Edit profile, or skip this for now.';
+const String setupNeedsNameAndCity = 'Your social profile needs your name and city first. Go back and add your city, and add your name under Profile, then Edit profile, or skip this for now.';
 
 /// What the interests and privacy steps start from, and what has been saved since: the person's own social profile (none yet for a new account) and the three settings that belong to
 /// it. The values are the website's own defaults when there is no profile yet.
@@ -112,8 +115,9 @@ class SetupSocial {
   }
 
   /// Gives the account the username [typed], through `save_my_profile` as "Set up your profile" does (the website checks it is free and says so in its own words if it is not). That
-  /// also finishes the details a social profile needs. A username the account already has is never replaced from here.
-  Future<void> saveUsername(String typed) => _finishDetails(typed: typed);
+  /// also finishes the details a social profile needs. A username the account already has is never replaced from here. Returns the username the account has now, which is what the
+  /// screen shows if the person comes back to the step.
+  Future<String> saveUsername(String typed) => _finishDetails(typed: typed);
 
   /// Saves privacy and interests on the person's own social profile. For a new profile ([isNew]) the website first wants the account's own details finished (name, username, city),
   /// which `save_my_profile` does (unless [detailsDone] says it already has); it is sent what the account already has, bio and links included, so nothing a person wrote is replaced.
@@ -126,7 +130,7 @@ class SetupSocial {
 
   Future<void> setOnGuestLists(String profile, bool show) => _people.setShownOnGuestLists(actor: profile, show: show);
 
-  Future<void> _finishDetails({String? typed}) async {
+  Future<String> _finishDetails({String? typed}) async {
     final user = _db.auth.currentUser;
     if (user == null) throw const SiteException('Sign in first.');
     final Map<String, dynamic>? row;
@@ -140,7 +144,9 @@ class SetupSocial {
     if (username == null) throw const SiteException(setupNeedsUsername);
     final name = readText(row?['name']) ?? readText(user.userMetadata?['full_name']) ?? readText(user.userMetadata?['name']);
     final city = readText(row?['city']);
-    if (name == null || city == null) throw const SiteException(setupNeedsNameAndCity);
+    if (name == null && city == null) throw const SiteException(setupNeedsNameAndCity);
+    if (name == null) throw const SiteException(setupNeedsName);
+    if (city == null) throw const SiteException(setupNeedsCity);
     final stored = row?['social_links'];
     await _profiles.saveDetails(
       name: name,
@@ -153,6 +159,7 @@ class SetupSocial {
             if (e.key is String && readText(e.value) != null) e.key as String: readText(e.value)!,
       },
     );
+    return username.trim().toLowerCase();
   }
 }
 

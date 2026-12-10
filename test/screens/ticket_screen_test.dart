@@ -1,12 +1,29 @@
 import 'package:bottles_up_user/features/tickets_site/screens/ticket_screen.dart';
 import 'package:bottles_up_user/features/tickets_site/widgets/ticket_qr.dart';
 import 'package:bottles_up_user/site/money.dart';
+import 'package:bottles_up_user/site/providers/site_providers.dart';
+import 'package:bottles_up_user/site/services/my_tickets_service.dart';
 import 'package:bottles_up_user/site/when.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fake_website.dart';
 import '../support/pump_site.dart';
+
+/// A ticket service whose refund request waits for [gate], so a test can act while the person's request is still on its way.
+class _SlowRefunds extends MyTicketsService {
+  _SlowRefunds(super.db, this.gate);
+
+  final Completer<void> gate;
+
+  @override
+  Future<void> requestRefund(String orderId, String reason) async {
+    await gate.future;
+    return super.requestRefund(orderId, reason);
+  }
+}
 
 String textOf(WidgetTester tester, String key) => tester.widget<Text>(find.byKey(Key(key))).data!;
 
@@ -185,6 +202,68 @@ void main() {
       await settleCalls(tester);
       expect(textOf(tester, 'refund-problem'), 'You have already asked about this ticket.');
       expect(find.byKey(const Key('refund-reason')), findsOneWidget);
+    });
+
+    testWidgets('the back button does not close the dialog while the request is on its way, and the page then shows it was sent', (tester) async {
+      paid();
+      var asked = false;
+      site.rpcs['ticket_refund_state'] = (_) => ok(asked ? {'can_ask': false, 'status': 'requested', 'note': null} : {'can_ask': true});
+      site.rpcs['request_ticket_refund'] = (_) {
+        asked = true;
+        return ok({'can_ask': false, 'status': 'requested'});
+      };
+      final gate = Completer<void>();
+      await pumpSite(tester, TicketScreen(orderId: 'o1', now: DateTime.utc(2099, 10, 24, 12)), site: site, overrides: [myTicketsServiceProvider.overrideWithValue(_SlowRefunds(site.client, gate))]);
+      await tester.ensureVisible(find.byKey(const Key('ask-refund')));
+      await tester.tap(find.byKey(const Key('ask-refund')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('refund-reason')), 'I cannot make it');
+      await tester.tap(find.byKey(const Key('send-refund-request')));
+      await tester.pump();
+      expect(find.text('Sending...'), findsOneWidget);
+
+      // The phone's back button, and a tap outside the dialog, while it is still sending.
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const Key('refund-reason')), findsOneWidget, reason: 'the dialog is still there');
+
+      gate.complete();
+      await settleCalls(tester);
+      await tester.pumpAndSettle();
+      expect(site.rpcRequests.where((r) => r.name == 'request_ticket_refund'), hasLength(1));
+      expect(find.byKey(const Key('refund-reason')), findsNothing, reason: 'the answer closes it');
+      expect(find.byKey(const Key('refund-requested')), findsOneWidget);
+      expect(find.byKey(const Key('ask-refund')), findsNothing);
+    });
+
+    testWidgets('closing the dialog after "you have already asked" shows the request that exists, not the button', (tester) async {
+      paid();
+      var asked = false;
+      site.rpcs['ticket_refund_state'] = (_) => ok(asked ? {'can_ask': false, 'status': 'requested', 'note': null} : {'can_ask': true});
+      site.rpcs['request_ticket_refund'] = (_) {
+        // The person (or another phone of theirs) asked a moment ago: the page did not know.
+        asked = true;
+        return raised('You have already asked about this ticket.');
+      };
+      await open(tester);
+      await tester.ensureVisible(find.byKey(const Key('ask-refund')));
+      await tester.tap(find.byKey(const Key('ask-refund')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('refund-reason')), 'please');
+      await tester.tap(find.byKey(const Key('send-refund-request')));
+      await settleCalls(tester);
+      await tester.pumpAndSettle();
+      expect(textOf(tester, 'refund-problem'), 'You have already asked about this ticket.');
+
+      await tester.tap(find.text('Cancel'));
+      await settleCalls(tester);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('refund-reason')), findsNothing);
+      expect(find.byKey(const Key('refund-requested')), findsOneWidget);
+      expect(find.byKey(const Key('ask-refund')), findsNothing);
+      expect(site.rpcRequests.where((r) => r.name == 'ticket_refund_state'), hasLength(2), reason: 'asked again when the dialog closed');
     });
 
     testWidgets('a declined request shows the answer and the note, with the ticket still there', (tester) async {

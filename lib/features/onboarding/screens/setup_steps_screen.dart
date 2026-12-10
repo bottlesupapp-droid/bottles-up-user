@@ -63,6 +63,10 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
 
   /// What the social steps started from (null until it has been read), what has been saved since, and what is chosen now.
   SocialStart? _start;
+
+  /// Interests chosen (and Continue pressed) while the person still has no social profile. They wait here and are saved with the privacy step, so that the profile is never made (public,
+  /// the website's own default) before the person has seen the choice of who can see them. Null: nothing is waiting.
+  List<String>? _interestsWaiting;
   bool _loadingSocial = false;
   List<String> _interests = [];
   bool _private = false;
@@ -163,6 +167,33 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
       return;
     }
     _go(_next);
+  }
+
+  /// The Skip button. Skipping the privacy step leaves its own choices alone, but interests that were chosen for a profile that does not exist yet are not thrown away: the profile is made
+  /// with the website's own defaults, as it would have been had they been saved on the step before. If that cannot be done the person is told, the interests are let go, and the next Skip
+  /// goes on: Skip never traps anyone.
+  Future<void> _skip() async {
+    final waiting = _interestsWaiting;
+    final start = _start;
+    if (_step != _Step.privacy || waiting == null || start == null || start.profileId != null) return _advance();
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    try {
+      final saved = await ref.read(setupSocialServiceProvider).save(isNew: true, detailsDone: start.detailsDone, isPrivate: start.isPrivate, interests: waiting);
+      _start = _start!.copyWith(profileId: saved.id, isPrivate: saved.isPrivate, interests: saved.interests);
+      _interestsWaiting = null;
+      if (!mounted) return;
+      ref.invalidate(myProfilesProvider);
+      _advance();
+    } catch (error) {
+      logProblem('save the interests when skipping privacy', error);
+      _interestsWaiting = null;
+      if (mounted) setState(() => _problem = '${error is SiteException ? error.message : 'We could not save your profile.'} Your interests were left out for now.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   /// What the person was waiting for has come: go on.
@@ -280,8 +311,10 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
       _problem = null;
     });
     try {
-      await ref.read(setupSocialServiceProvider).saveUsername(typed);
+      final saved = await ref.read(setupSocialServiceProvider).saveUsername(typed);
       if (!mounted) return;
+      // What the account has now (a name it got in the meantime is never replaced), which is what the step shows if the person comes back to it.
+      _username.text = saved;
       _start = _start?.copyWith(hasUsername: true, detailsDone: true);
       _usernameSkipped = false;
       _go(_Step.interests);
@@ -349,7 +382,15 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
     final cleaned = cleanInterests(_interests);
     if (cleaned.problem != null) return setState(() => _problem = cleaned.problem);
     // Nothing chosen, or nothing different from what is saved: there is nothing to save.
-    if (_sameWords(cleaned.interests, start.interests)) return _advance();
+    if (_sameWords(cleaned.interests, start.interests)) {
+      _interestsWaiting = null;
+      return _advance();
+    }
+    // No social profile yet: making one now would make it public before the privacy step. The interests wait for it (saved there, or when that step is skipped).
+    if (start.profileId == null) {
+      _interestsWaiting = cleaned.interests;
+      return _advance();
+    }
     await _saveSocial('interests', () async {
       final saved = await ref.read(setupSocialServiceProvider).save(isNew: start.profileId == null, detailsDone: start.detailsDone, isPrivate: start.isPrivate, interests: cleaned.interests);
       _start = _start!.copyWith(profileId: saved.id, isPrivate: saved.isPrivate, interests: saved.interests);
@@ -364,13 +405,15 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
     final privateChanged = _private != start.isPrivate;
     final whoChanged = messages && _who != start.who;
     final showChanged = _show != start.onGuestLists;
-    if (!privateChanged && !whoChanged && !showChanged) return _advance();
+    if (!privateChanged && !whoChanged && !showChanged && _interestsWaiting == null) return _advance();
     await _saveSocial('privacy settings', () async {
       final social = ref.read(setupSocialServiceProvider);
       // Each part that gets through is remembered at once, so trying again after a failure sends only what is left.
       if (privateChanged || _start!.profileId == null) {
-        final saved = await social.save(isNew: _start!.profileId == null, detailsDone: _start!.detailsDone, isPrivate: _private, interests: _start!.interests);
+        // A new profile is made here, with the privacy chosen on this step and the interests that waited for it.
+        final saved = await social.save(isNew: _start!.profileId == null, detailsDone: _start!.detailsDone, isPrivate: _private, interests: _interestsWaiting ?? _start!.interests);
         _start = _start!.copyWith(profileId: saved.id, isPrivate: saved.isPrivate, interests: saved.interests);
+        _interestsWaiting = null;
       }
       final id = _start!.profileId!;
       if (whoChanged) {
@@ -422,7 +465,7 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
           leading: at == 0 ? null : BackButton(key: const Key('setup-back'), onPressed: _busy ? null : _back),
           title: Text(counted ? '${at + 1} of ${steps.length}' : 'Step ${at + 1}', key: const Key('setup-progress'), style: theme.textTheme.titleSmall),
           actions: [
-            if (_step != _Step.done) TextButton(key: const Key('setup-skip'), onPressed: _busy || _waiting ? null : _advance, child: const Text('Skip')),
+            if (_step != _Step.done) TextButton(key: const Key('setup-skip'), onPressed: _busy || _waiting ? null : _skip, child: const Text('Skip')),
           ],
         ),
         body: SafeArea(
@@ -502,12 +545,16 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
     ];
   }
 
-  List<Widget> _usernameStep(ThemeData theme) => [
-        _heading(theme, 'Choose a username', 'It is how people find you. You can change it later in Edit profile.'),
-        UsernameField(controller: _username, fieldKey: const Key('setup-username'), enabled: !_busy),
-        const SizedBox(height: 16),
-        FilledButton(key: const Key('setup-next'), onPressed: _busy ? null : _saveUsername, child: Text(_busy ? 'Saving...' : 'Continue')),
-      ];
+  List<Widget> _usernameStep(ThemeData theme) {
+    // Once it is saved the step shows it as saved, so coming back to it never offers to type another that would quietly not be used (a username is changed in Edit profile).
+    final saved = _start?.hasUsername == true;
+    return [
+      _heading(theme, saved ? 'Your username' : 'Choose a username', saved ? 'You chose @${_username.text}. To change it, use Edit profile after these steps.' : 'It is how people find you. You can change it later in Edit profile.'),
+      UsernameField(controller: _username, fieldKey: const Key('setup-username'), enabled: !_busy && !saved),
+      const SizedBox(height: 16),
+      FilledButton(key: const Key('setup-next'), onPressed: _busy ? null : (saved ? () => _go(_Step.interests) : _saveUsername), child: Text(_busy ? 'Saving...' : 'Continue')),
+    ];
+  }
 
   /// The two social steps wait for what the person already has; if it could not be read, they say so and offer to try again (Skip is always there).
   List<Widget> _socialWaiting(ThemeData theme, String title, String text) => [

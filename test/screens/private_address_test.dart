@@ -41,7 +41,10 @@ void main() {
   test('reads the website\'s answer, and anything else as an ordinary event', () {
     final p = parseEventPlace({'private': true, 'has_ticket': true, 'shows_at': later, 'address': ' $address '});
     expect((p.isPrivate, p.hasTicket, p.over, p.address), (true, true, false, address));
-    expect(p.showsAt, DateTime.utc(2099, 10, 23, 23));
+    // The same moment, but as the phone's own time, never as UTC (which would read out as the wrong hour anywhere but Greenwich).
+    expect(p.showsAt!.isAtSameMomentAs(DateTime.utc(2099, 10, 23, 23)), isTrue);
+    expect(p.showsAt!.isUtc, isFalse);
+    expect(parseEventPlace({'private': true, 'has_ticket': true, 'shows_at': '2099-10-23T19:00:00-04:00'}).showsAt!.isAtSameMomentAs(DateTime.utc(2099, 10, 23, 23)), isTrue);
     expect(parseEventPlace({'private': false}).isPrivate, isFalse);
     expect(parseEventPlace(null).isPrivate, isFalse);
     expect(parseEventPlace([1]).isPrivate, isFalse);
@@ -60,7 +63,9 @@ void main() {
     answer({'private': true, 'has_ticket': true, 'shows_at': later, 'address': null});
     await ticket(tester);
     expect(find.text('Getting there'), findsOneWidget);
-    expect(line(tester), 'The address appears here from ${formatWhen(DateTime.parse(later))}.');
+    // 23:00 UTC on 23 Oct, said in the phone's own time (and so 7:00 PM on a Toronto phone), not as the UTC clock reading.
+    final local = DateTime.utc(2099, 10, 23, 23).toLocal();
+    expect(line(tester), 'The address appears here from ${formatWhen(local)}.');
     expect(find.byKey(const Key('private-directions')), findsNothing);
   });
 

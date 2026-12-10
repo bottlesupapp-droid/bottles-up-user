@@ -84,8 +84,8 @@ void main() {
   late String messagesFrom;
   late bool onGuestLists;
 
-  Map<String, dynamic> account({String? username = 'dana.lee', String? city = 'Toronto', String? bio, Map<String, dynamic> links = const {}}) =>
-      {'id': 'u1', 'name': 'Dana Lee', 'city': city, 'avatar_url': null, 'username': username, 'bio': bio, 'social_links': links};
+  Map<String, dynamic> account({String? username = 'dana.lee', String? city = 'Toronto', String? name = 'Dana Lee', String? bio, Map<String, dynamic> links = const {}}) =>
+      {'id': 'u1', 'name': name, 'city': city, 'avatar_url': null, 'username': username, 'bio': bio, 'social_links': links};
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -291,7 +291,7 @@ void main() {
   });
 
   group('the interests', () {
-    testWidgets('are chosen by tapping, or typed; saving finishes the account\'s details first and then saves the profile', (tester) async {
+    testWidgets('are chosen by tapping, or typed; they wait for the privacy step, which finishes the account\'s details and then saves the profile', (tester) async {
       await open(tester);
       await toInterests(tester);
       expect(find.text('Afrobeats'), findsOneWidget);
@@ -308,13 +308,20 @@ void main() {
       expect(tester.widget<TextField>(find.byKey(const Key('setup-interest-field'))).controller!.text, isEmpty);
 
       await tap(tester, 'setup-next');
+      // With no social profile yet, nothing is made here: it would be public (the website's default) before the person has seen who can see them.
+      expect(socialWrites(), isEmpty);
+      expect(title(tester), privacyTitle);
+      expect(find.byKey(const Key('setup-step-problem')), findsNothing);
+
+      // The privacy step then makes the profile: the account's details first, then the profile with the interests that waited, at the privacy chosen there (here, left as it is).
+      await tap(tester, 'setup-next');
       expect(bodies('save_my_profile').single, {'p_name': 'Dana Lee', 'p_username': 'dana.lee', 'p_city': 'Toronto', 'p_bio': null, 'p_social': <String, dynamic>{}});
       expect(bodies('profile_save_personal').single, {
         'p_privacy': 'public',
         'p_interests': ['afrobeats', 'rooftops', 'jazz night']
       });
       expect(socialWrites(), ['save_my_profile', 'profile_save_personal']);
-      expect(title(tester), privacyTitle);
+      expect(title(tester), doneTitle);
       expect(find.byKey(const Key('setup-step-problem')), findsNothing);
     });
 
@@ -325,6 +332,7 @@ void main() {
       await open(tester);
       await toInterests(tester);
       await tap(tester, 'setup-interest-house');
+      await tap(tester, 'setup-next');
       await tap(tester, 'setup-next');
       expect(bodies('save_my_profile').single, {
         'p_name': 'Dana Lee',
@@ -341,6 +349,7 @@ void main() {
       expect(await tester.runAsync(() => container.read(myProfilesProvider.future)), isEmpty);
       await toInterests(tester);
       await tap(tester, 'setup-interest-house');
+      await tap(tester, 'setup-next');
       await tap(tester, 'setup-next');
       final after = await tester.runAsync(() => container.read(myProfilesProvider.future));
       expect(after!.single.interests, ['house']);
@@ -395,8 +404,9 @@ void main() {
       });
     });
 
-    testWidgets('when it cannot be saved the person is told in plain words, stays, and can try again or skip', (tester) async {
+    testWidgets('on an existing profile, when it cannot be saved the person is told in plain words, stays, and can try again or skip', (tester) async {
       var fail = true;
+      mine = [profileRow(id: 'me', handle: 'dana.lee', mine: true, interests: ['afrobeats'])];
       site.rpcs['profile_save_personal'] = (b) => fail ? (status: 500, body: {'message': 'boom'}) : ok(profileRow(id: 'me', handle: 'dana.lee', mine: true, interests: [for (final i in b['p_interests'] as List) i as String]));
       await open(tester);
       await toInterests(tester);
@@ -413,17 +423,48 @@ void main() {
       expect(find.byKey(const Key('setup-step-problem')), findsNothing);
     });
 
+    testWidgets('with no profile yet, a failure on the privacy step is told in plain words, the interests are still waiting, and trying again saves them', (tester) async {
+      var fail = true;
+      site.rpcs['profile_save_personal'] = (b) => fail
+          ? (status: 500, body: {'message': 'boom'})
+          : ok(profileRow(id: 'me', handle: 'dana.lee', mine: true, privacy: b['p_privacy'] as String, interests: [for (final i in b['p_interests'] as List) i as String]));
+      await open(tester);
+      await toInterests(tester);
+      await tap(tester, 'setup-interest-house');
+      await tap(tester, 'setup-next');
+      await tap(tester, 'setup-next');
+      expect(textOf(tester, 'setup-step-problem'), 'We could not save your profile. Check your connection and try again.');
+      expect(title(tester), privacyTitle);
+
+      fail = false;
+      await tap(tester, 'setup-next');
+      expect(title(tester), doneTitle);
+      expect(bodies('profile_save_personal').last, {
+        'p_privacy': 'public',
+        'p_interests': ['house']
+      });
+    });
+
     testWidgets('a refusal from the website is shown in its own words, and Skip still works', (tester) async {
       site.rpcs['save_my_profile'] = (_) => raised('username is not available');
       await open(tester);
       await toInterests(tester);
       await tap(tester, 'setup-interest-house');
       await tap(tester, 'setup-next');
+      expect(title(tester), privacyTitle, reason: 'nothing is sent from the interests step, so nothing is refused there');
+      await tap(tester, 'setup-next');
       expect(textOf(tester, 'setup-step-problem'), 'Username is not available.');
       expect(site.forRpc('profile_save_personal'), isEmpty, reason: 'the profile is not made on top of details that were refused');
-      await tap(tester, 'setup-skip');
       expect(title(tester), privacyTitle);
+
+      // Skip tries once more for the interests that were chosen; refused again, it says they were left out, and the next Skip goes on.
+      await tap(tester, 'setup-skip');
+      expect(textOf(tester, 'setup-step-problem'), 'Username is not available. Your interests were left out for now.');
+      expect(title(tester), privacyTitle);
+      await tap(tester, 'setup-skip');
+      expect(title(tester), doneTitle);
       expect(find.byKey(const Key('setup-step-problem')), findsNothing);
+      expect(site.forRpc('profile_save_personal'), isEmpty);
     });
 
     testWidgets('a username that has gone missing since the steps began is told plainly, and nothing is sent', (tester) async {
@@ -432,16 +473,43 @@ void main() {
       site.tables['profiles'] = [account(username: null)];
       await tap(tester, 'setup-interest-house');
       await tap(tester, 'setup-next');
+      await tap(tester, 'setup-next');
       expect(textOf(tester, 'setup-step-problem'), setupNeedsUsername);
       expect(socialWrites(), isEmpty);
-      expect(title(tester), interestsTitle);
+      expect(title(tester), privacyTitle);
     });
 
-    testWidgets('an account with no city is told to go back and add one', (tester) async {
+    testWidgets('an account with no city is told to go back and add one, and the message does not mention the name', (tester) async {
       site.tables['profiles'] = [account(city: null)];
       await open(tester);
       await toInterests(tester);
       await tap(tester, 'setup-interest-house');
+      await tap(tester, 'setup-next');
+      await tap(tester, 'setup-next');
+      expect(textOf(tester, 'setup-step-problem'), setupNeedsCity);
+      expect(setupNeedsCity, isNot(contains('name')));
+      expect(socialWrites(), isEmpty);
+    });
+
+    testWidgets('an account with no name (a phone-number account never gave one) is told the name is missing, not the city', (tester) async {
+      site.tables['profiles'] = [account(name: null)];
+      await open(tester);
+      await toInterests(tester);
+      await tap(tester, 'setup-interest-house');
+      await tap(tester, 'setup-next');
+      await tap(tester, 'setup-next');
+      expect(textOf(tester, 'setup-step-problem'), setupNeedsName);
+      expect(setupNeedsName, contains('name'));
+      expect(setupNeedsName, isNot(contains('city')));
+      expect(socialWrites(), isEmpty);
+    });
+
+    testWidgets('an account with neither name nor city is told both are missing', (tester) async {
+      site.tables['profiles'] = [account(name: null, city: null)];
+      await open(tester);
+      await toInterests(tester);
+      await tap(tester, 'setup-interest-house');
+      await tap(tester, 'setup-next');
       await tap(tester, 'setup-next');
       expect(textOf(tester, 'setup-step-problem'), setupNeedsNameAndCity);
       expect(socialWrites(), isEmpty);
@@ -451,6 +519,7 @@ void main() {
       await open(tester);
       await toInterests(tester);
       await tap(tester, 'setup-interest-house');
+      await tap(tester, 'setup-next');
       site.tableErrors['GET profiles'] = (status: 500, body: {'message': 'failed'});
       await tap(tester, 'setup-next');
       expect(textOf(tester, 'setup-step-problem'), 'We could not load your details. Check your connection and try again.');
@@ -526,19 +595,54 @@ void main() {
       expect(title(tester), doneTitle);
     });
 
-    testWidgets('after interests were saved, the privacy choice keeps them and does not send the details again', (tester) async {
+    testWidgets('interests chosen on the step before and the privacy chosen here are saved together, once: the profile is never public on the way', (tester) async {
       await open(tester);
       await toInterests(tester);
       await tap(tester, 'setup-interest-afrobeats');
       await tap(tester, 'setup-next');
+      expect(socialWrites(), isEmpty, reason: 'nothing is made before the person has seen the privacy choice');
       await tap(tester, 'setup-private');
       await tap(tester, 'setup-next');
-      expect(socialWrites(), ['save_my_profile', 'profile_save_personal', 'profile_save_personal']);
-      expect(bodies('profile_save_personal').last, {
+      expect(socialWrites(), ['save_my_profile', 'profile_save_personal']);
+      expect(bodies('profile_save_personal').single, {
         'p_privacy': 'private',
         'p_interests': ['afrobeats']
       });
       expect(site.forRpc('dm_privacy_set'), isEmpty);
+      expect(title(tester), doneTitle);
+    });
+
+    testWidgets('Skip on the privacy step does not throw away interests that were chosen: the profile is made with the website\'s own defaults', (tester) async {
+      await open(tester);
+      await toInterests(tester);
+      await tap(tester, 'setup-interest-house');
+      await tap(tester, 'setup-next');
+      expect(socialWrites(), isEmpty);
+      await tap(tester, 'setup-skip');
+      expect(socialWrites(), ['save_my_profile', 'profile_save_personal']);
+      expect(bodies('profile_save_personal').single, {
+        'p_privacy': 'public',
+        'p_interests': ['house']
+      });
+      expect(title(tester), doneTitle);
+      expect(find.byKey(const Key('setup-step-problem')), findsNothing);
+    });
+
+    testWidgets('going Back to the interests and on again keeps what was chosen and sends nothing; taking them all off leaves nothing to save', (tester) async {
+      await open(tester);
+      await toInterests(tester);
+      await tap(tester, 'setup-interest-house');
+      await tap(tester, 'setup-next');
+      await tap(tester, 'setup-back');
+      expect(title(tester), interestsTitle);
+      expect(chipOn(tester, 'house'), isTrue);
+      expect(socialWrites(), isEmpty);
+      await tap(tester, 'setup-interest-house');
+      await tap(tester, 'setup-next');
+      expect(title(tester), privacyTitle);
+      await tap(tester, 'setup-next');
+      expect(title(tester), doneTitle);
+      expect(socialWrites(), isEmpty, reason: 'the interests were taken off again, so there is nothing to make a profile for');
     });
 
     testWidgets('interests that were chosen but skipped past are not saved by the privacy step', (tester) async {
@@ -1008,7 +1112,7 @@ void main() {
       expect(site.forRpc('profile_save_personal'), isEmpty, reason: 'no social profile is made by choosing a username');
     });
 
-    testWidgets('interests and privacy then do not send the details a second time', (tester) async {
+    testWidgets('interests and privacy then do not send the details a second time, and make the profile once', (tester) async {
       await open(tester);
       await toUsername(tester);
       await typeName(tester, 'dana.lee');
@@ -1017,7 +1121,11 @@ void main() {
       await tap(tester, 'setup-next');
       await tap(tester, 'setup-private');
       await tap(tester, 'setup-next');
-      expect(socialWrites(), ['save_my_profile', 'profile_save_personal', 'profile_save_personal']);
+      expect(socialWrites(), ['save_my_profile', 'profile_save_personal']);
+      expect(bodies('profile_save_personal').single, {
+        'p_privacy': 'private',
+        'p_interests': ['house']
+      });
     });
 
     testWidgets('a username the account got in the meantime is never replaced', (tester) async {
@@ -1059,8 +1167,64 @@ void main() {
       await toUsername(tester);
       await typeName(tester, 'dana.lee');
       await tap(tester, 'setup-next');
-      expect(textOf(tester, 'setup-step-problem'), setupNeedsNameAndCity);
+      expect(textOf(tester, 'setup-step-problem'), setupNeedsCity);
       expect(site.forRpc('save_my_profile'), isEmpty);
+    });
+
+    testWidgets('an account with no name (a phone-number account) is told the name is missing, in words that say where to add it, and Skip still goes on', (tester) async {
+      site.tables['profiles'] = [account(username: null, name: null)];
+      await open(tester);
+      await toUsername(tester);
+      await typeName(tester, 'dana.lee');
+      await tap(tester, 'setup-next');
+      expect(textOf(tester, 'setup-step-problem'), setupNeedsName);
+      expect(textOf(tester, 'setup-step-problem'), contains('name'));
+      expect(textOf(tester, 'setup-step-problem'), isNot(contains('city')));
+      expect(site.forRpc('save_my_profile'), isEmpty);
+      await tap(tester, 'setup-skip');
+      expect(title(tester), doneTitle);
+    });
+
+    testWidgets('a name the sign-in knows is used when the account row has none', (tester) async {
+      site.tables['profiles'] = [account(username: null, name: null)];
+      await site.signIn(createdAt: DateTime.now().toUtc().toIso8601String(), metadata: {'name': 'Dana Lee'});
+      await open(tester);
+      await toUsername(tester);
+      await typeName(tester, 'dana.lee');
+      await tap(tester, 'setup-next');
+      expect(bodies('save_my_profile').single, containsPair('p_name', 'Dana Lee'));
+      expect(title(tester), interestsTitle);
+    });
+
+    testWidgets('Back to the username after saving it shows the saved one and says so; another cannot be typed that would quietly not be used', (tester) async {
+      await open(tester);
+      await toUsername(tester);
+      await typeName(tester, '  Dana.Lee ');
+      await tap(tester, 'setup-next');
+      expect(title(tester), interestsTitle);
+      expect(site.forRpc('save_my_profile'), hasLength(1));
+
+      await tap(tester, 'setup-back');
+      expect(title(tester), 'Your username');
+      expect(find.textContaining('@dana.lee'), findsOneWidget);
+      final box = find.descendant(of: find.byKey(const Key('setup-username')), matching: find.byType(TextField)).first;
+      expect(tester.widget<TextField>(box).enabled, isFalse);
+      expect(tester.widget<TextField>(box).controller!.text, 'dana.lee');
+
+      await tap(tester, 'setup-next');
+      expect(title(tester), interestsTitle);
+      expect(site.forRpc('save_my_profile'), hasLength(1), reason: 'Continue on a saved username sends nothing');
+    });
+
+    testWidgets('a username the account had in the meantime is what the step shows afterwards, not what was typed', (tester) async {
+      await open(tester);
+      await toUsername(tester);
+      site.tables['profiles'] = [account(username: 'already.there')];
+      await typeName(tester, 'new.name');
+      await tap(tester, 'setup-next');
+      await tap(tester, 'setup-back');
+      expect(find.textContaining('@already.there'), findsOneWidget);
+      expect(find.textContaining('new.name'), findsNothing);
     });
 
     testWidgets('skipping it quietly leaves out interests and privacy, which need one, and Back brings it back', (tester) async {
