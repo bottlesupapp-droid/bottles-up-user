@@ -612,7 +612,7 @@ void main() {
       expect(title(tester), doneTitle);
     });
 
-    testWidgets('Skip on the privacy step does not throw away interests that were chosen: the profile is made with the website\'s own defaults', (tester) async {
+    testWidgets('Skip on the privacy step does not throw away interests that were chosen: the profile is made PRIVATE, never public', (tester) async {
       await open(tester);
       await toInterests(tester);
       await tap(tester, 'setup-interest-house');
@@ -621,11 +621,98 @@ void main() {
       await tap(tester, 'setup-skip');
       expect(socialWrites(), ['save_my_profile', 'profile_save_personal']);
       expect(bodies('profile_save_personal').single, {
-        'p_privacy': 'public',
+        'p_privacy': 'private',
         'p_interests': ['house']
       });
       expect(title(tester), doneTitle);
       expect(find.byKey(const Key('setup-step-problem')), findsNothing);
+    });
+
+    testWidgets('Skip leaves the switches on the step alone: a guest-list or messages change is not saved, and the profile is still private', (tester) async {
+      await open(tester);
+      await toInterests(tester);
+      await tap(tester, 'setup-interest-house');
+      await tap(tester, 'setup-next');
+      await tap(tester, 'setup-guest-lists');
+      await tap(tester, 'setup-messages-from-nobody');
+      await tap(tester, 'setup-skip');
+      expect(socialWrites(), ['save_my_profile', 'profile_save_personal']);
+      expect((bodies('profile_save_personal').single as Map)['p_privacy'], 'private');
+      expect(site.forRpc('guest_list_privacy_set'), isEmpty);
+      expect(site.forRpc('dm_privacy_set'), isEmpty);
+      expect(title(tester), doneTitle);
+    });
+
+    testWidgets('Skip with no interests chosen makes no profile at all', (tester) async {
+      await open(tester);
+      await toPrivacy(tester);
+      await tap(tester, 'setup-skip');
+      expect(socialWrites(), isEmpty);
+      expect(title(tester), doneTitle);
+    });
+
+    for (final privacy in ['public', 'private']) {
+      testWidgets('Skip never changes a profile that already exists: a $privacy one stays $privacy', (tester) async {
+        mine = [profileRow(id: 'me', handle: 'dana.lee', mine: true, privacy: privacy, interests: ['afrobeats'])];
+        await open(tester);
+        await toPrivacy(tester);
+        await tap(tester, 'setup-skip');
+        expect(socialWrites(), isEmpty);
+        expect(title(tester), doneTitle);
+      });
+    }
+
+    testWidgets('a profile made meanwhile (on another phone) is not made private by Skip: it is left exactly as it is', (tester) async {
+      await open(tester);
+      await toInterests(tester);
+      await tap(tester, 'setup-interest-house');
+      await tap(tester, 'setup-next');
+      mine = [profileRow(id: 'me', handle: 'dana.lee', mine: true, privacy: 'public', interests: ['afrobeats'])];
+      await tap(tester, 'setup-skip');
+      expect(socialWrites(), isEmpty);
+      expect(title(tester), doneTitle);
+    });
+
+    testWidgets('Skip after a failed Continue still makes the profile private, whatever the switch showed', (tester) async {
+      var fail = true;
+      site.rpcs['profile_save_personal'] = (b) => fail
+          ? (status: 500, body: {'message': 'boom'})
+          : ok(profileRow(id: 'me', handle: 'dana.lee', mine: true, privacy: b['p_privacy'] as String, interests: [for (final i in b['p_interests'] as List) i as String]));
+      await open(tester);
+      await toInterests(tester);
+      await tap(tester, 'setup-interest-house');
+      await tap(tester, 'setup-next');
+      await tap(tester, 'setup-next');
+      expect(textOf(tester, 'setup-step-problem'), 'We could not save your profile. Check your connection and try again.');
+      expect((bodies('profile_save_personal').last as Map)['p_privacy'], 'public', reason: 'Continue sent what the screen showed');
+
+      fail = false;
+      await tap(tester, 'setup-skip');
+      expect((bodies('profile_save_personal').last as Map)['p_privacy'], 'private');
+      expect(title(tester), doneTitle);
+    });
+
+    testWidgets('Continue keeps the person\'s own choice: the switch left off is public, switched on is private', (tester) async {
+      await open(tester);
+      await toInterests(tester);
+      await tap(tester, 'setup-interest-house');
+      await tap(tester, 'setup-next');
+      await tap(tester, 'setup-next');
+      expect((bodies('profile_save_personal').single as Map)['p_privacy'], 'public');
+    });
+
+    testWidgets('closing the app on the privacy step, or going Back, leaves no profile at all', (tester) async {
+      await open(tester);
+      await toInterests(tester);
+      await tap(tester, 'setup-interest-house');
+      await tap(tester, 'setup-next');
+      await tap(tester, 'setup-back');
+      await tap(tester, 'setup-next');
+      expect(title(tester), privacyTitle);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      expect(socialWrites(), isEmpty);
+      expect(site.forRpc('profile_save_personal'), isEmpty);
     });
 
     testWidgets('going Back to the interests and on again keeps what was chosen and sends nothing; taking them all off leaves nothing to save', (tester) async {
