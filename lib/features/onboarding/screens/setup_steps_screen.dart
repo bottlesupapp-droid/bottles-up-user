@@ -169,14 +169,15 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
     _go(_next);
   }
 
-  /// The Skip button. Skipping the privacy step leaves its own switches alone, but interests that were chosen for a profile that does not exist yet are not thrown away: the profile is made
-  /// PRIVATE, because a person who did not answer "who can see you?" has not agreed to be seen (the website's own default, public, is only used when the person chose it by pressing
-  /// Continue). A profile that exists already, including one made meanwhile on another phone, is left exactly as it is. If it cannot be done the person is told, the interests are let go,
-  /// and the next Skip goes on: Skip never traps anyone.
+  /// The Skip button. Skipping the privacy step leaves its own switches alone, but a person who has no social profile yet is not left without one: the profile is made PRIVATE, with the interests
+  /// they chose (none, if they chose none), because a person who did not answer "who can see you?" has not agreed to be seen (the website's own default, public, is only used when the person
+  /// chose it by pressing Continue). A profile that exists already, including one made meanwhile on another phone, is left exactly as it is. If it cannot be done (a missing name or city, or no
+  /// connection) the person is told when interests were chosen, which are then let go, and the next Skip goes on; when nothing was chosen it just goes on, the profile can be made later under
+  /// Profile. Skip never traps anyone.
   Future<void> _skip() async {
     final waiting = _interestsWaiting;
     final start = _start;
-    if (_step != _Step.privacy || waiting == null || start == null || start.profileId != null) return _advance();
+    if (_step != _Step.privacy || start == null || start.profileId != null) return _advance();
     setState(() {
       _busy = true;
       _problem = null;
@@ -185,7 +186,7 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
       final social = ref.read(setupSocialServiceProvider);
       final existing = await social.ownProfile();
       if (existing == null) {
-        final saved = await social.save(isNew: true, detailsDone: start.detailsDone, isPrivate: true, interests: waiting);
+        final saved = await social.save(isNew: true, detailsDone: start.detailsDone, isPrivate: true, interests: waiting ?? const []);
         _start = _start!.copyWith(profileId: saved.id, isPrivate: saved.isPrivate, interests: saved.interests);
       } else {
         _start = _start!.copyWith(profileId: existing.id, isPrivate: existing.isPrivate, interests: existing.interests);
@@ -195,9 +196,14 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
       ref.invalidate(myProfilesProvider);
       _advance();
     } catch (error) {
-      logProblem('save the interests when skipping privacy', error);
+      logProblem('make a private profile when skipping privacy', error);
       _interestsWaiting = null;
-      if (mounted) setState(() => _problem = '${error is SiteException ? error.message : 'We could not save your profile.'} Your interests were left out for now.');
+      if (!mounted) return;
+      if (waiting == null) {
+        _advance();
+      } else {
+        setState(() => _problem = '${error is SiteException ? error.message : 'We could not save your profile.'} Your interests were left out for now.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -291,7 +297,8 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
         _start = start;
         _hadNoUsername = !start.hasUsername;
         _interests = [...start.interests];
-        _private = start.isPrivate;
+        // A person with no social profile yet is offered the careful answer first; one who has a profile sees what they chose.
+        _private = start.profileId == null ? newProfileStartsPrivate : start.isPrivate;
         _who = start.who;
         _show = start.onGuestLists;
       });
@@ -412,7 +419,8 @@ class _SetupStepsScreenState extends ConsumerState<SetupStepsScreen> {
     final privateChanged = _private != start.isPrivate;
     final whoChanged = messages && _who != start.who;
     final showChanged = _show != start.onGuestLists;
-    if (!privateChanged && !whoChanged && !showChanged && _interestsWaiting == null) return _advance();
+    // A person with no profile yet gets one here, with the privacy shown (private unless they turned it off), even if they changed nothing.
+    if (start.profileId != null && !privateChanged && !whoChanged && !showChanged && _interestsWaiting == null) return _advance();
     await _saveSocial('privacy settings', () async {
       final social = ref.read(setupSocialServiceProvider);
       // Each part that gets through is remembered at once, so trying again after a failure sends only what is left.

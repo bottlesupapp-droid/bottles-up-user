@@ -158,3 +158,7 @@ const Map<String, String> venueAmenityLabels = {
   'dance_floor': 'Dance floor',
   'bottle_service': 'Bottle service',
 };
+
+/// Whether the "Private account" switch is on when a person is making their social profile for the first time (the setup walkthrough and "Set up your profile"). A person who has not chosen
+/// has not agreed to be seen, so the first answer offered is the careful one; they can turn it off before they save, or later under Privacy settings. A profile that exists is never changed by this.
+const bool newProfileStartsPrivate = true;
