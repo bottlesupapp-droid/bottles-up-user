@@ -4,6 +4,8 @@
 
 `test/site/production_drift_test.dart` checks the app against this file, so it fails when the app reads a column or relies on a policy this snapshot does not have. The snapshot is a photograph: it does not notice a later change in production. Read it again (same queries, see the test's header) before relying on it after the website's next migration.
 
+**Added by hand, not read from production:** `site_ticket_tiers.sale_starts_at` and `sale_ends_at` (both `timestamptz`, empty allowed), copied from website migration `20261128100000_organizer_tickets.sql`. Production has had them since 10 Dec 2026 (applied and checked by post-flight audit 67). Each carries an `added_by_hand` note in the JSON; the next real read of production should replace them.
+
 ## What it showed
 
 1. **Customers can read their own table bookings through the database, not only through a function.** Six policies, all of the form "signed in and `lower(customer_email) = lower(auth.email())`" (for the bottle lines, club payments, refunds and bottle substitutions: the same test on the parent booking): `site_orders`, `site_table_bookings`, `site_table_booking_bottles`, `site_table_booking_club_payments`, `site_table_booking_refunds`, `site_table_booking_bottle_substitutions`. The website's own account pages rely on exactly these.

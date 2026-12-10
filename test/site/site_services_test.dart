@@ -26,6 +26,23 @@ void main() {
       expect(events.single.tiers.single.name, 'General');
     });
 
+    test('asks for each ticket type\'s sale dates, and reads them (a type with dates must not look like one without)', () async {
+      site.tables['site_events'] = [
+        eventRow(tiers: [tierRow(saleStarts: '2099-10-01T14:00:00Z', saleEnds: '2099-10-24T22:00:00Z')]),
+      ];
+      final events = await SiteEventsService(site.client).upcoming(now: DateTime.utc(2099, 1, 1));
+      final select = site.forTable('site_events').single.query['select']!;
+      final tiers = RegExp(r'site_ticket_tiers\(([^)]*)\)').firstMatch(select)!.group(1)!.split(',').map((c) => c.trim()).toSet();
+      expect(tiers, containsAll(['sale_starts_at', 'sale_ends_at']));
+      expect(events.single.tiers.single.saleStartsAt, DateTime.utc(2099, 10, 1, 14));
+      expect(events.single.tiers.single.saleEndsAt, DateTime.utc(2099, 10, 24, 22));
+
+      site.tableRequests.clear();
+      final one = await SiteEventsService(site.client).event('e1');
+      expect(RegExp(r'site_ticket_tiers\(([^)]*)\)').firstMatch(site.forTable('site_events').single.query['select']!)!.group(1), contains('sale_ends_at'));
+      expect(one!.tiers.single.saleEndsAt, DateTime.utc(2099, 10, 24, 22));
+    });
+
     test('leaves out events that are over, and events that cannot be read; sorts by start', () async {
       site.tables['site_events'] = [
         eventRow(id: 'late', title: 'Late', start: '2099-11-01T20:00:00Z'),

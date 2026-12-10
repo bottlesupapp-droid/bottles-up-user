@@ -12,8 +12,11 @@ class TicketRefundSection extends ConsumerWidget {
   final TicketOrder order;
 
   Future<void> _ask(BuildContext context, WidgetRef ref) async {
-    final sent = await showDialog<bool>(context: context, builder: (_) => _AskDialog(orderId: order.id));
-    if (sent == true) ref.invalidate(ticketRefundProvider(order.id));
+    final container = ProviderScope.containerOf(context);
+    // While the request is on its way neither the back button nor a tap outside closes it (see [_AskDialog]): a request that went off must still be seen to have gone.
+    await showDialog<bool>(context: context, builder: (_) => _AskDialog(orderId: order.id));
+    // However it closed (sent, cancelled, or "you have already asked"), ask the website again where the request stands, so the page never offers a button for a request that exists.
+    container.invalidate(ticketRefundProvider(order.id));
   }
 
   @override
@@ -89,25 +92,37 @@ class _AskDialogState extends ConsumerState<_AskDialog> {
           _problem = e.message;
         });
       }
+    } catch (_) {
+      // Whatever else went wrong, the dialog must never be left stuck on "Sending...", which the back button now respects.
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _problem = 'We could not send your request. Check your connection and try again.';
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AlertDialog(
-      title: const Text('Request a refund'),
-      scrollable: true,
-      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('The BottlesUp team decides each request. Asking does not cancel your ticket.'),
-        const SizedBox(height: 12),
-        TextField(key: const Key('refund-reason'), controller: _reason, enabled: !_sending, maxLength: 500, maxLines: 3, decoration: const InputDecoration(labelText: 'Why?', border: OutlineInputBorder())),
-        if (_problem != null) Text(_problem!, key: const Key('refund-problem'), style: TextStyle(color: theme.colorScheme.error)),
-      ]),
-      actions: [
-        TextButton(onPressed: _sending ? null : () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-        FilledButton(key: const Key('send-refund-request'), onPressed: _sending ? null : _send, child: Text(_sending ? 'Sending...' : 'Send request')),
-      ],
+    // While the request is on its way the back button does nothing; the answer closes the dialog.
+    return PopScope(
+      canPop: !_sending,
+      child: AlertDialog(
+        title: const Text('Request a refund'),
+        scrollable: true,
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('The BottlesUp team decides each request. Asking does not cancel your ticket.'),
+          const SizedBox(height: 12),
+          TextField(key: const Key('refund-reason'), controller: _reason, enabled: !_sending, maxLength: 500, maxLines: 3, decoration: const InputDecoration(labelText: 'Why?', border: OutlineInputBorder())),
+          if (_problem != null) Text(_problem!, key: const Key('refund-problem'), style: TextStyle(color: theme.colorScheme.error)),
+        ]),
+        actions: [
+          TextButton(onPressed: _sending ? null : () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+          FilledButton(key: const Key('send-refund-request'), onPressed: _sending ? null : _send, child: Text(_sending ? 'Sending...' : 'Send request')),
+        ],
+      ),
     );
   }
 }

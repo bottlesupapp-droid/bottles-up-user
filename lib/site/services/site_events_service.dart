@@ -12,7 +12,7 @@ class SiteEventsService {
 
   static const String _columns = 'id, title, description, venue_name, address, start_date, end_date, cover_image_url, banner_image_url, gallery, category, slug, venue_id, lineup, '
       'good_to_know, organizer_name, organizer_bio, organizer_verified, '
-      'tiers:site_ticket_tiers(id, event_id, name, price_cents, currency, capacity, sold_count, requires_access_code, is_non_transferable)';
+      'tiers:site_ticket_tiers(id, event_id, name, price_cents, currency, capacity, sold_count, requires_access_code, is_non_transferable, sale_starts_at, sale_ends_at)';
 
   /// "Your night" and house rules, read on their own: naming a column the database does not have yet (website migration 20261209100000
   /// not applied) fails the whole read, so asked here it only leaves these two off the page.
