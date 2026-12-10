@@ -92,7 +92,7 @@ void main() {
       await type(tester, 'interest-field', 'afrobeats');
       await tapKey(tester, 'add-interest');
       expect(find.byKey(const Key('interest-afrobeats')), findsOneWidget);
-      await tapKey(tester, 'private-switch');
+      expect(tester.widget<SwitchListTile>(find.byKey(const Key('private-switch'))).value, isTrue, reason: 'a new profile starts private');
       expect(find.text('Only people you approve can follow you and see your posts.'), findsOneWidget);
       await tester.ensureVisible(find.byKey(const Key('links-tile')));
       await tester.tap(find.byKey(const Key('links-tile')));
@@ -110,6 +110,17 @@ void main() {
       expect(site.forRpc('profile_save_personal').single.body, {'p_privacy': 'private', 'p_interests': ['afrobeats']});
       // Back on the page that sent them, which now has a profile to act as.
       expect(find.byKey(const Key('people-search-field')), findsOneWidget);
+    });
+
+    testWidgets('a new profile starts private, and turning the switch off makes it public', (tester) async {
+      await openSetup(tester);
+      await type(tester, 'username-field', 'Dana.Lee');
+      await type(tester, 'city-field', 'Toronto');
+      await tapKey(tester, 'private-switch');
+      expect(tester.widget<SwitchListTile>(find.byKey(const Key('private-switch'))).value, isFalse);
+      expect(find.text('Anyone can follow you and see your posts.'), findsOneWidget);
+      await tapKey(tester, 'save-profile');
+      expect(site.forRpc('profile_save_personal').single.body, {'p_privacy': 'public', 'p_interests': <String>[]});
     });
 
     testWidgets('the website\'s refusal is shown and nothing is half-saved on the screen', (tester) async {

@@ -255,17 +255,19 @@ void main() {
       expect(title(tester), interestsTitle);
       await tap(tester, 'setup-back');
       expect(title(tester), 'Where do you go out?');
-      expect(socialWrites(), isEmpty, reason: 'Continue with nothing chosen saves nothing');
+      expect(socialWrites(), ['save_my_profile', 'profile_save_personal'], reason: 'Continue on the privacy step made the profile, private as offered');
+      expect(bodies('profile_save_personal').single, {'p_privacy': 'private', 'p_interests': <String>[]});
     });
 
-    testWidgets('every step can be skipped, and nothing is saved by skipping', (tester) async {
+    testWidgets('every step can be skipped; skipping the privacy step makes a private profile and saves nothing else', (tester) async {
       await open(tester);
       for (var i = 0; i < 4; i++) {
         await tap(tester, 'setup-skip');
       }
       expect(title(tester), doneTitle);
       expect(progress(tester), '5 of 5');
-      expect(socialWrites(), isEmpty);
+      expect(socialWrites(), ['save_my_profile', 'profile_save_personal'], reason: 'skipping the privacy step makes the profile, private, with nothing chosen');
+      expect(bodies('profile_save_personal').single, {'p_privacy': 'private', 'p_interests': <String>[]});
     });
 
     testWidgets('the phone\'s own back button goes back through the new steps too', (tester) async {
@@ -313,11 +315,11 @@ void main() {
       expect(title(tester), privacyTitle);
       expect(find.byKey(const Key('setup-step-problem')), findsNothing);
 
-      // The privacy step then makes the profile: the account's details first, then the profile with the interests that waited, at the privacy chosen there (here, left as it is).
+      // The privacy step then makes the profile: the account's details first, then the profile with the interests that waited, at the privacy chosen there (here, left as it is: private).
       await tap(tester, 'setup-next');
       expect(bodies('save_my_profile').single, {'p_name': 'Dana Lee', 'p_username': 'dana.lee', 'p_city': 'Toronto', 'p_bio': null, 'p_social': <String, dynamic>{}});
       expect(bodies('profile_save_personal').single, {
-        'p_privacy': 'public',
+        'p_privacy': 'private',
         'p_interests': ['afrobeats', 'rooftops', 'jazz night']
       });
       expect(socialWrites(), ['save_my_profile', 'profile_save_personal']);
@@ -440,7 +442,7 @@ void main() {
       await tap(tester, 'setup-next');
       expect(title(tester), doneTitle);
       expect(bodies('profile_save_personal').last, {
-        'p_privacy': 'public',
+        'p_privacy': 'private',
         'p_interests': ['house']
       });
     });
@@ -558,10 +560,10 @@ void main() {
   });
 
   group('the privacy step', () {
-    testWidgets('offers the three settings Privacy settings has, each at the website\'s default', (tester) async {
+    testWidgets('offers the three settings Privacy settings has: a new profile starts private, the other two are at the website\'s default', (tester) async {
       await open(tester);
       await toPrivacy(tester);
-      expect(switchOn(tester, 'setup-private'), isFalse);
+      expect(switchOn(tester, 'setup-private'), isTrue, reason: 'a new profile starts private');
       expect(switchOn(tester, 'setup-guest-lists'), isFalse);
       expect(chosenWho(tester), MessagesFrom.everyone);
       expect(find.text('Private account'), findsOneWidget);
@@ -572,18 +574,18 @@ void main() {
       }
     });
 
-    testWidgets('Continue with nothing changed saves nothing', (tester) async {
+    testWidgets('Continue with nothing changed makes the profile, private as the switch showed', (tester) async {
       await open(tester);
       await toPrivacy(tester);
       await tap(tester, 'setup-next');
       expect(title(tester), doneTitle);
-      expect(socialWrites(), isEmpty);
+      expect(socialWrites(), ['save_my_profile', 'profile_save_personal']);
+      expect(bodies('profile_save_personal').single, {'p_privacy': 'private', 'p_interests': <String>[]});
     });
 
-    testWidgets('for someone with no profile yet, a change makes the profile first and then applies each setting to it', (tester) async {
+    testWidgets('for someone with no profile yet, Continue makes the profile first and then applies each setting to it', (tester) async {
       await open(tester);
       await toPrivacy(tester);
-      await tap(tester, 'setup-private');
       await tap(tester, 'setup-guest-lists');
       await tap(tester, 'setup-messages-from-nobody');
       expect(chosenWho(tester), MessagesFrom.nobody);
@@ -601,7 +603,6 @@ void main() {
       await tap(tester, 'setup-interest-afrobeats');
       await tap(tester, 'setup-next');
       expect(socialWrites(), isEmpty, reason: 'nothing is made before the person has seen the privacy choice');
-      await tap(tester, 'setup-private');
       await tap(tester, 'setup-next');
       expect(socialWrites(), ['save_my_profile', 'profile_save_personal']);
       expect(bodies('profile_save_personal').single, {
@@ -643,9 +644,39 @@ void main() {
       expect(title(tester), doneTitle);
     });
 
-    testWidgets('Skip with no interests chosen makes no profile at all', (tester) async {
+    testWidgets('Skip with no interests chosen still makes the profile, private and with no interests', (tester) async {
       await open(tester);
       await toPrivacy(tester);
+      await tap(tester, 'setup-skip');
+      expect(socialWrites(), ['save_my_profile', 'profile_save_personal']);
+      expect(bodies('profile_save_personal').single, {'p_privacy': 'private', 'p_interests': <String>[]});
+      expect(find.byKey(const Key('setup-step-problem')), findsNothing);
+      expect(title(tester), doneTitle);
+    });
+
+    testWidgets('Skip with no interests chosen, on an account with no city, just goes on: no message, no profile', (tester) async {
+      site.tables['profiles'] = [account(city: null)];
+      await open(tester);
+      await toPrivacy(tester);
+      await tap(tester, 'setup-skip');
+      expect(find.byKey(const Key('setup-step-problem')), findsNothing);
+      expect(socialWrites(), isEmpty);
+      expect(title(tester), doneTitle);
+    });
+
+    testWidgets('Skip with no interests chosen, when the save fails, just goes on and never traps the person', (tester) async {
+      site.rpcs['profile_save_personal'] = (_) => (status: 500, body: {'message': 'boom'});
+      await open(tester);
+      await toPrivacy(tester);
+      await tap(tester, 'setup-skip');
+      expect(find.byKey(const Key('setup-step-problem')), findsNothing);
+      expect(title(tester), doneTitle);
+    });
+
+    testWidgets('a profile made meanwhile (on another phone) is left alone by Skip even when no interests were chosen', (tester) async {
+      await open(tester);
+      await toPrivacy(tester);
+      mine = [profileRow(id: 'me', handle: 'dana.lee', mine: true, privacy: 'public', interests: ['afrobeats'])];
       await tap(tester, 'setup-skip');
       expect(socialWrites(), isEmpty);
       expect(title(tester), doneTitle);
@@ -682,6 +713,7 @@ void main() {
       await toInterests(tester);
       await tap(tester, 'setup-interest-house');
       await tap(tester, 'setup-next');
+      await tap(tester, 'setup-private');
       await tap(tester, 'setup-next');
       expect(textOf(tester, 'setup-step-problem'), 'We could not save your profile. Check your connection and try again.');
       expect((bodies('profile_save_personal').last as Map)['p_privacy'], 'public', reason: 'Continue sent what the screen showed');
@@ -692,13 +724,34 @@ void main() {
       expect(title(tester), doneTitle);
     });
 
-    testWidgets('Continue keeps the person\'s own choice: the switch left off is public, switched on is private', (tester) async {
+    testWidgets('Continue keeps the person\'s own choice: the switch left on is private, turned off is public', (tester) async {
       await open(tester);
       await toInterests(tester);
       await tap(tester, 'setup-interest-house');
       await tap(tester, 'setup-next');
       await tap(tester, 'setup-next');
-      expect((bodies('profile_save_personal').single as Map)['p_privacy'], 'public');
+      expect((bodies('profile_save_personal').single as Map)['p_privacy'], 'private');
+    });
+
+    testWidgets('turning the switch off and pressing Continue makes a public profile, even with nothing else chosen', (tester) async {
+      await open(tester);
+      await toPrivacy(tester);
+      await tap(tester, 'setup-private');
+      expect(switchOn(tester, 'setup-private'), isFalse);
+      await tap(tester, 'setup-next');
+      expect(socialWrites(), ['save_my_profile', 'profile_save_personal']);
+      expect(bodies('profile_save_personal').single, {'p_privacy': 'public', 'p_interests': <String>[]});
+      expect(title(tester), doneTitle);
+    });
+
+    testWidgets('Continue with nothing changed saves nothing for someone who already has a profile', (tester) async {
+      mine = [profileRow(id: 'me', handle: 'dana.lee', mine: true, privacy: 'public', interests: ['afrobeats'])];
+      await open(tester);
+      await toPrivacy(tester);
+      expect(switchOn(tester, 'setup-private'), isFalse, reason: 'the switch shows what they chose, not the default for a new profile');
+      await tap(tester, 'setup-next');
+      expect(title(tester), doneTitle);
+      expect(socialWrites(), isEmpty);
     });
 
     testWidgets('closing the app on the privacy step, or going Back, leaves no profile at all', (tester) async {
@@ -729,7 +782,7 @@ void main() {
       expect(title(tester), privacyTitle);
       await tap(tester, 'setup-next');
       expect(title(tester), doneTitle);
-      expect(socialWrites(), isEmpty, reason: 'the interests were taken off again, so there is nothing to make a profile for');
+      expect(bodies('profile_save_personal').single, {'p_privacy': 'private', 'p_interests': <String>[]}, reason: 'the interests were taken off again, so the profile is made without any');
     });
 
     testWidgets('interests that were chosen but skipped past are not saved by the privacy step', (tester) async {
@@ -737,7 +790,6 @@ void main() {
       await toInterests(tester);
       await tap(tester, 'setup-interest-afrobeats');
       await tap(tester, 'setup-skip');
-      await tap(tester, 'setup-private');
       await tap(tester, 'setup-next');
       expect(bodies('profile_save_personal').single, {'p_privacy': 'private', 'p_interests': <String>[]});
     });
@@ -764,7 +816,6 @@ void main() {
       await toPrivacy(tester);
       expect(find.text('Who can message me'), findsNothing);
       expect(find.byType(RadioGroup<MessagesFrom>), findsNothing);
-      await tap(tester, 'setup-private');
       await tap(tester, 'setup-next');
       expect(socialWrites(), ['save_my_profile', 'profile_save_personal']);
       expect(site.forRpc('dm_privacy'), isEmpty);
@@ -775,7 +826,6 @@ void main() {
       site.rpcs['dm_privacy_set'] = (b) => failMessages ? raised('Choose who can message you.') : ok({'who': b['p_who']});
       await open(tester);
       await toPrivacy(tester);
-      await tap(tester, 'setup-private');
       await tap(tester, 'setup-guest-lists');
       await tap(tester, 'setup-messages-from-following');
       await tap(tester, 'setup-next');
@@ -795,7 +845,6 @@ void main() {
       site.rpcs['guest_list_privacy_set'] = (b) => failGuests ? (status: 500, body: {'message': 'boom'}) : ok({'show': b['p_show']});
       await open(tester);
       await toPrivacy(tester);
-      await tap(tester, 'setup-private');
       await tap(tester, 'setup-guest-lists');
       await tap(tester, 'setup-messages-from-nobody');
       await tap(tester, 'setup-next');
@@ -812,7 +861,6 @@ void main() {
       site.rpcs['save_my_profile'] = (_) => (status: 500, body: {'message': 'boom'});
       await open(tester);
       await toPrivacy(tester);
-      await tap(tester, 'setup-private');
       await tap(tester, 'setup-next');
       expect(textOf(tester, 'setup-step-problem'), 'We could not save your details. Check your connection and try again.');
       expect(title(tester), privacyTitle);
@@ -825,7 +873,6 @@ void main() {
       site.rpcs['profile_save_personal'] = (_) => (status: 500, body: {'message': 'boom'});
       await open(tester);
       await toPrivacy(tester);
-      await tap(tester, 'setup-private');
       await tap(tester, 'setup-next');
       expect(find.text('Saving...'), findsNothing);
       await tap(tester, 'setup-back');
@@ -1206,7 +1253,6 @@ void main() {
       await tap(tester, 'setup-next');
       await tap(tester, 'setup-interest-house');
       await tap(tester, 'setup-next');
-      await tap(tester, 'setup-private');
       await tap(tester, 'setup-next');
       expect(socialWrites(), ['save_my_profile', 'profile_save_personal']);
       expect(bodies('profile_save_personal').single, {

@@ -71,7 +71,7 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
     _bio = TextEditingController(text: e?.bio ?? '');
     _links = {for (final k in socialLinkKinds) k.key: TextEditingController(text: e?.links[k.key] ?? '')};
     _interests = [...?e?.interests];
-    _private = e?.isPrivate ?? false;
+    _private = e?.isPrivate ?? newProfileStartsPrivate;
   }
 
   @override
