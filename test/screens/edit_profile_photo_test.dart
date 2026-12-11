@@ -16,9 +16,9 @@ void main() {
 
   const oldPhoto = 'https://site.test/storage/v1/object/public/media/profiles/users/u1/avatar_1.jpg';
 
-  void profile({String? photo = oldPhoto, String? city = 'Ottawa'}) {
+  void profile({String? photo = oldPhoto, String? city = 'Ottawa', String? email}) {
     site.tables['profiles'] = [
-      {'id': 'u1', 'name': 'Dana Lee', 'phone_number': '+14165550100', 'date_of_birth': '1995-03-04', 'avatar_url': photo, 'city': city}
+      {'id': 'u1', 'name': 'Dana Lee', 'email': email, 'phone_number': '+14165550100', 'date_of_birth': '1995-03-04', 'avatar_url': photo, 'city': city}
     ];
   }
 
@@ -64,7 +64,10 @@ void main() {
     await settle(tester);
   }
 
-  Map<String, dynamic> written() => Map<String, dynamic>.from(site.forTable('profiles').singleWhere((r) => r.method == 'POST').body! as Map);
+  /// What was sent to `profiles` to save: the update, or, when the person had no row yet, the insert that follows it.
+  List<TableRequest> writes() => site.forTable('profiles').where((r) => r.method == 'PATCH' || r.method == 'POST').toList();
+
+  Map<String, dynamic> written() => Map<String, dynamic>.from(writes().last.body! as Map);
 
   testWidgets('shows the saved city, and saving keeps it with the photo and phone', (tester) async {
     await open(tester);
@@ -136,16 +139,41 @@ void main() {
     await choosePhoto(tester);
     await save(tester);
     expect(find.text('We could not save your profile. Check your connection and try again.'), findsOneWidget);
-    expect(site.forTable('profiles').where((r) => r.method == 'POST'), isEmpty);
+    expect(writes(), isEmpty);
     expect(site.storageOf('remove'), isEmpty);
   });
 
-  testWidgets('when the profile cannot be written the old picture is not deleted', (tester) async {
-    site.tableErrors['POST profiles'] = (status: 500, body: {'message': 'failed'});
+  testWidgets('when the profile cannot be written the old picture is kept and the new file is not left behind', (tester) async {
+    site.tableErrors['PATCH profiles'] = (status: 500, body: {'message': 'failed'});
     await open(tester);
     await choosePhoto(tester);
     await save(tester);
-    expect(site.storageOf('upload'), hasLength(1));
+    final upload = site.storageOf('upload').single;
+    expect(site.storageOf('remove').single.paths, [upload.path!.replaceFirst('media/', '')], reason: 'only the file just uploaded goes, nothing points at it');
+    expect(site.storageOf('remove').single.paths, isNot(contains('profiles/users/u1/avatar_1.jpg')), reason: 'the old picture is still in use');
+    expect(find.text('We could not save your profile. Check your connection and try again.'), findsOneWidget);
+  });
+
+  testWidgets('a person who already has an e-mail can change the photo (the database refuses an insert with no e-mail, so the row is updated)', (tester) async {
+    profile(email: 'dana@example.com');
+    await open(tester);
+    await choosePhoto(tester);
+    await save(tester);
+    final upload = site.storageOf('upload').single;
+    expect(writes().single.method, 'PATCH');
+    expect(site.forTable('profiles').where((r) => r.method == 'POST'), isEmpty);
+    expect(written()['avatar_url'], 'https://site.test/storage/v1/object/public/${upload.path}');
+    expect(written().containsKey('email'), isFalse, reason: 'the e-mail on the profile is never replaced from here');
+    expect(site.storageOf('remove').single.paths, ['profiles/users/u1/avatar_1.jpg'], reason: 'the old picture goes once the new one is in use');
+    expect(find.text('open'), findsOneWidget, reason: 'the screen closed');
+  });
+
+  testWidgets('when the profile was saved but the sign-in could not be updated, the new picture stays: the profile uses it', (tester) async {
+    site.failAccountUpdates = true;
+    await open(tester);
+    await choosePhoto(tester);
+    await save(tester);
+    expect(writes(), isNotEmpty);
     expect(site.storageOf('remove'), isEmpty);
     expect(find.text('We could not save your profile. Check your connection and try again.'), findsOneWidget);
   });
