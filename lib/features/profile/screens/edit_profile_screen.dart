@@ -118,9 +118,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
     final avatars = ref.read(avatarServiceProvider);
     final before = _currentAvatarUrl;
+    String? uploaded;
+    var profileWritten = false;
     try {
       var avatarUrl = _removePhoto ? null : before;
-      if (_newPhoto != null) avatarUrl = await avatars.upload(_newPhoto!);
+      if (_newPhoto != null) {
+        avatarUrl = await avatars.upload(_newPhoto!);
+        uploaded = avatarUrl;
+      }
 
       final phone = _phoneController.text.trim();
       final city = _cityController.text.trim();
@@ -128,9 +133,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       // e-mail on the sign-in, so sending that would blank the one it gave at "Finish your profile" (and a blank is also what two people cannot both have: the e-mail is unique).
       final signInEmail = (user.email ?? '').trim();
       final giveEmail = _profileRead && _profileEmail.isEmpty && signInEmail.isNotEmpty;
-      // Update profiles table. When the profile could not be read, an empty box does not mean "clear it", so it is left out.
-      await db.from('profiles').upsert({
-        'id': user.id,
+      // When the profile could not be read, an empty box does not mean "clear it", so it is left out.
+      final changes = <String, dynamic>{
         'name': _nameController.text.trim(),
         if (giveEmail) 'email': signInEmail,
         if (_profileRead || phone.isNotEmpty) 'phone_number': phone.isEmpty ? null : phone,
@@ -140,7 +144,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         'age': ageOn(_dateOfBirth!, clock.now()),
         if (_profileRead || avatarUrl != null || _removePhoto) 'avatar_url': avatarUrl,
         'updated_at': DateTime.now().toIso8601String(),
-      });
+      };
+      // The row is UPDATED, not upserted: an upsert is an insert first, the database checks that insert for an e-mail before it looks for the row, and the e-mail is left out here on
+      // purpose. Every save of a person who already had an e-mail was refused for that reason (10 Dec), and the picture was left in storage without being used.
+      final saved = await db.from('profiles').update(changes).eq('id', user.id).select('id');
+      if (saved.isEmpty) {
+        // No row at all (an account that never got one): make it. A new row needs an e-mail.
+        final email = signInEmail.isNotEmpty ? signInEmail : _emailController.text.trim();
+        await db.from('profiles').insert({...changes, 'id': user.id, 'email': email});
+      }
+      profileWritten = true;
 
       // Update auth metadata
       await db.auth.updateUser(UserAttributes(data: {'name': _nameController.text.trim(), 'avatar_url': avatarUrl}));
@@ -159,6 +172,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       }
     } catch (e) {
       logProblem('save profile', e);
+      // The new picture is in the public bucket but nothing points at it. (Once the profile points at it, it stays.)
+      if (!profileWritten) await avatars.discard(uploaded);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

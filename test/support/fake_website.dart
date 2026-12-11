@@ -260,6 +260,11 @@ class FakeWebsite {
       tableRequests.add(TableRequest(request.method, table, request.url.queryParameters, body));
       final custom = tableErrors['${request.method} $table'];
       if (custom != null) return _json(request, custom.status, custom.body);
+      // The real `profiles.email` is NOT NULL, and an insert (an upsert is one first) is checked before it is known whether the row exists. The database refused every Edit profile save
+      // for this reason on 10 Dec, so the fake refuses it too.
+      if (request.method == 'POST' && table == 'profiles' && body is Map && ((body['email'] as String?) ?? '').trim().isEmpty) {
+        return _json(request, 400, {'code': '23502', 'message': 'null value in column "email" of relation "profiles" violates not-null constraint'});
+      }
       if (failAllWith != null || failTables.contains(table)) return _json(request, failAllWith ?? 500, {'message': 'failed'});
       final select = request.url.queryParameters['select'] ?? '';
       if ((missingColumns[table] ?? const <String>{}).any((c) => RegExp('\\b$c\\b').hasMatch(select))) return _json(request, 400, {'code': '42703', 'message': 'column does not exist'});

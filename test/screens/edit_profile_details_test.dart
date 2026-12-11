@@ -51,9 +51,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  Map<String, dynamic> written() => Map<String, dynamic>.from(site.forTable('profiles').singleWhere((r) => r.method == 'POST').body! as Map);
+  /// What was sent to `profiles` to save: the update, or, when the person had no row yet, the insert that follows it.
+  List<TableRequest> writes() => site.forTable('profiles').where((r) => r.method == 'PATCH' || r.method == 'POST').toList();
 
-  bool wasSaved() => site.forTable('profiles').any((r) => r.method == 'POST');
+  Map<String, dynamic> written() => Map<String, dynamic>.from(writes().last.body! as Map);
+
+  bool wasSaved() => writes().isNotEmpty;
 
   Future<void> type(WidgetTester tester, String key, String text) async {
     await tester.enterText(find.byKey(Key(key)), text);
@@ -70,6 +73,16 @@ void main() {
       expect(written().containsKey('email'), isFalse);
       expect(written(), containsPair('phone_number', '+14165550100'));
       expect(find.text('open'), findsOneWidget, reason: 'the screen closed');
+    });
+
+    testWidgets('a person who has a profile gets it UPDATED, never inserted: the database refuses an insert with no e-mail, even for a row that exists', (tester) async {
+      await open(tester);
+      await save(tester);
+      expect(site.forTable('profiles').where((r) => r.method == 'PATCH'), hasLength(1));
+      expect(site.forTable('profiles').where((r) => r.method == 'POST'), isEmpty);
+      expect(site.forTable('profiles').singleWhere((r) => r.method == 'PATCH').query['id'], 'eq.u1');
+      expect(find.text('open'), findsOneWidget, reason: 'the screen closed');
+      expect(find.text('We could not save your profile. Check your connection and try again.'), findsNothing);
     });
 
     testWidgets('an e-mail the profile already has is never replaced by the sign-in\'s', (tester) async {
@@ -100,6 +113,10 @@ void main() {
       await save(tester);
       expect(wasSaved(), isTrue);
       expect(written(), containsPair('email', 'dana@example.com'));
+      expect(written(), containsPair('id', 'u1'));
+      expect(site.forTable('profiles').where((r) => r.method == 'PATCH'), hasLength(1), reason: 'the row is looked for first');
+      expect(site.forTable('profiles').where((r) => r.method == 'POST'), hasLength(1), reason: 'and made only when there is none');
+      expect(find.text('open'), findsOneWidget, reason: 'the screen closed');
     });
 
     testWidgets('when the saved profile cannot be read, the e-mail is left alone too: it may already have one', (tester) async {
