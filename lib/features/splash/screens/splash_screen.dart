@@ -1,12 +1,20 @@
+import 'dart:math' as math;
+
 import 'package:bottles_up_user/core/theme/app_tokens.dart';
-import 'package:bottles_up_user/core/ui/bottle_pop.dart';
-import 'package:bottles_up_user/core/ui/bu_kit.dart';
 import 'package:bottles_up_user/features/auth/models/auth_state.dart';
 import 'package:bottles_up_user/features/auth/providers/auth_provider.dart';
 import 'package:bottles_up_user/routing/app_router.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+/// The splash is black on every phone, light or dark: the picture on it (the app icon's artwork) is drawn on black right out to its edges, and the
+/// native launch screens (iOS `LaunchBackground`, Android `launch_background`) paint the same black, so nothing flashes between them.
+const Color splashBackground = Color(0xFF000000);
+
+/// The picture shown on the splash: the same file the app icon is made from.
+const String splashImageAsset = 'assets/brand/app_icon.png';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -97,26 +105,34 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       });
     });
 
-    // The prototype's launch look: the canvas with its two soft orange glows, the bottle popping over the wordmark, and a small loading mark under
-    // them. With reduce motion on, the bottle is still and the mark is a dot.
-    return Scaffold(
-      body: BuBackdrop(
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const BottlePop(),
-              const SizedBox(height: 9),
-              const BuWordmarkText(),
-              if (MediaQuery.disableAnimationsOf(context)) ...[
-                const SizedBox(height: 43),
-                Container(key: const Key('splash-still-mark'), width: 6, height: 6, decoration: BoxDecoration(color: context.bu.orange, shape: BoxShape.circle)),
-              ] else ...[
-                const SizedBox(height: 38),
-                SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 1.5, color: context.bu.orange)),
-              ],
-            ],
-          ),
+    // The app icon's artwork, centred on black, with a small loading mark near the bottom. With reduce motion on, the mark is a still dot.
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: splashBackground,
+        body: Stack(
+          children: [
+            Center(
+              child: LayoutBuilder(
+                builder: (context, box) => Image.asset(
+                  splashImageAsset,
+                  key: const Key('splash-image'),
+                  width: math.min(box.maxWidth, 520),
+                  semanticLabel: 'BottlesUp',
+                ),
+              ),
+            ),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 56),
+                child: reduceMotion
+                    ? Container(key: const Key('splash-still-mark'), width: 6, height: 6, decoration: BoxDecoration(color: context.bu.orange, shape: BoxShape.circle))
+                    : SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 1.5, color: context.bu.orange)),
+              ),
+            ),
+          ],
         ),
       ),
     );

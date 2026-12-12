@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The colour the native launch screen paints on a phone set to dark (the dark theme's surface). -->
-    <color name="launch_background">#131313</color>
+    <!-- The colour the native launch screen paints: the splash's black, the same as on a phone set to light. -->
+    <color name="launch_background">#000000</color>
 </resources>
