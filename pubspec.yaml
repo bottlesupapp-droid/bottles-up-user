@@ -1,7 +1,7 @@
 name: bottles_up_user
 description: "A new Flutter project."
 publish_to: 'none'
-version: 2.1.0+6
+version: 2.1.1+7
 
 environment:
   sdk: '>=3.2.3 <4.0.0'
@@ -70,5 +70,5 @@ flutter:
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
-  image_path: "assets/app_logo.jpg"
+  image_path: "assets/brand/app_icon.png"
   min_sdk_android: 21
