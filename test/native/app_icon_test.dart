@@ -52,6 +52,45 @@ void main() {
     expect(File('android/app/src/main/AndroidManifest.xml').readAsStringSync(), contains('android:icon="@mipmap/launcher_icon"'));
   });
 
+  test('the Android 8 and newer icon is the bottle picture over black, at the size each density needs', () {
+    const res = 'android/app/src/main/res';
+    final xml = File('$res/mipmap-anydpi-v26/launcher_icon.xml').readAsStringSync();
+    expect(xml, contains('<adaptive-icon'));
+    expect(xml, contains('android:drawable="@color/ic_launcher_background"'));
+    expect(xml, contains('android:drawable="@drawable/ic_launcher_foreground"'));
+    expect(File('$res/values/colors.xml').readAsStringSync(), contains('<color name="ic_launcher_background">#000000</color>'));
+    // The layer is 108 dp square: 108 px at mdpi up to 432 at xxxhdpi. RGBA (colour type 6), because the margin around the picture is see-through.
+    const layer = {'mdpi': 108, 'hdpi': 162, 'xhdpi': 216, 'xxhdpi': 324, 'xxxhdpi': 432};
+    for (final e in layer.entries) {
+      final h = header(File('$res/drawable-${e.key}/ic_launcher_foreground.png'));
+      expect((h.width, h.height), (e.value, e.value), reason: e.key);
+      expect(h.colorType, 6, reason: '${e.key} needs transparency');
+    }
+  });
+
+  testWidgets('the Android 8 and newer foreground keeps the picture in the middle and the outer margin see-through', (tester) async {
+    final p = (await tester.runAsync(() => pixels(File('android/app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png'))))!;
+    int at(int x, int y, int c) => p.rgba[(y * p.width + x) * 4 + c];
+    // The phone cuts the outer third away (to a circle or a squircle), so nothing but the picture's black may reach out there, and the margin is clear.
+    final edge = (p.width * 0.15).round();
+    for (var y = 0; y < p.height; y++) {
+      for (var x = 0; x < p.width; x++) {
+        if (x < edge || y < edge || x >= p.width - edge || y >= p.height - edge) {
+          expect(at(x, y, 3), 0, reason: 'opaque pixel in the margin at $x,$y');
+        }
+      }
+    }
+    // The picture is there: opaque black-ish pixels in the middle and orange for the bottle and sparks.
+    expect(at(p.width ~/ 2, p.height ~/ 2, 3), 255);
+    var orange = 0;
+    for (var y = 0; y < p.height; y++) {
+      for (var x = 0; x < p.width; x++) {
+        if (at(x, y, 3) == 255 && at(x, y, 0) > 200 && at(x, y, 1) > 70 && at(x, y, 1) < 200 && at(x, y, 2) < 90) orange++;
+      }
+    }
+    expect(orange / (p.width * p.height), greaterThan(0.01));
+  });
+
   test('the icon source is the picture the icons are made from, and the icon tool is pointed at it', () {
     final h = header(File('assets/brand/app_icon.png'));
     expect(h.width, h.height);
