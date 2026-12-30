@@ -1,5 +1,6 @@
 import 'package:bottles_up_user/features/tables/screens/venue_screen.dart';
 import 'package:bottles_up_user/site/money.dart';
+import 'package:bottles_up_user/site/site_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -59,6 +60,14 @@ void main() {
     expect(textOf(tester, 'venue-description'), 'The best room in town.');
     final r = site.forTable('site_venues').single;
     expect([r.query['id'], r.query['status']], ['eq.v1', 'eq.published']);
+  });
+
+  testWidgets('Directions opens the venue\'s address in the phone\'s maps', (tester) async {
+    final opened = <Uri>[];
+    await pumpSite(tester, VenueScreen(venueId: 'v1', now: now), site: site, opened: opened);
+    await tester.tap(find.byKey(const Key('venue-directions')));
+    await tester.pump();
+    expect(opened.single, mapsSearchUri('1 King St W, Toronto'));
   });
 
   testWidgets('offers the next nights that can be booked (the weekdays the venue has times for) and nothing is chosen yet', (tester) async {

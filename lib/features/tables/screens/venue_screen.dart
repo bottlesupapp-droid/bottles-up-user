@@ -14,6 +14,7 @@ import '../../../site/models/venue.dart';
 import '../../../site/money.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../../site/read.dart';
+import '../../../site/site_config.dart';
 import '../../../site/rules/table_rules.dart';
 import '../../../site/site_error.dart';
 import '../widgets/floor_plan.dart';
@@ -177,6 +178,16 @@ class _VenueScreenState extends ConsumerState<VenueScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 3),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(icon, size: 18, color: theme.colorScheme.primary), const SizedBox(width: 10), Expanded(child: Text(text, key: Key(key)))]),
+                ),
+              if (venue.address != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 18),
+                  child: TextButton.icon(
+                    key: const Key('venue-directions'),
+                    onPressed: () => ref.read(urlOpenerProvider)(mapsSearchUri(venue.address!)),
+                    icon: const Icon(Icons.directions_outlined, size: 18),
+                    label: const Text('Directions'),
+                  ),
                 ),
               if (venue.description != null) ...[
                 const SizedBox(height: 12),
