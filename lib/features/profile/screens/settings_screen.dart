@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/appearance.dart';
 import '../../../site/models/site_contact.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../../site/site_error.dart';
 
 /// Help and settings, with nothing in it that does not do anything: who you are signed in as, how notifications work, how to reach BottlesUp (as the team has set it in the CMS), and your
-/// data. There are no switches for things the app does not have (push, analytics, location, themes, currencies).
+/// data. There are no switches for things the app does not have (push, analytics, location, currencies).
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -30,6 +31,8 @@ class SettingsScreen extends ConsumerWidget {
         children: [
           heading('Your account', 'settings-account-heading'),
           Text(email == null ? 'You are signed in.' : 'Signed in as $email', key: const Key('settings-account')),
+          heading('Appearance', 'settings-appearance-heading'),
+          const AppearanceChoice(),
           heading('Notifications', 'settings-notifications-heading'),
           Text('BottlesUp e-mails your tickets, booking confirmations and updates. Push notifications are not available yet, so there is nothing to switch on or off.', key: const Key('settings-notifications'), style: theme.textTheme.bodyMedium),
           heading('Contact BottlesUp', 'settings-contact-heading'),

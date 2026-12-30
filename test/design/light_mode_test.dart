@@ -10,11 +10,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 // The app shows the light or the dark look according to the phone's own setting. Pages that show a picture or a video on black stay dark either way.
 void main() {
-  test('the app is given both looks and follows the phone', () {
+  test('the app is given both looks and follows the phone unless the person chose one', () {
     final main = File('lib/main.dart').readAsStringSync();
     expect(main, contains('theme: AppTheme.lightTheme,'));
     expect(main, contains('darkTheme: AppTheme.darkTheme,'));
-    expect(main, contains('themeMode: ThemeMode.system,'));
+    expect(main, contains('themeMode: ref.watch(appearanceProvider),'));
     expect(main, contains('AppTheme.statusBar(Theme.of(context).brightness)'));
   });
 

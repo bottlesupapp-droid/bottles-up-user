@@ -1,5 +1,6 @@
 import 'package:bottles_up_user/features/tables/screens/venue_screen.dart';
 import 'package:bottles_up_user/site/money.dart';
+import 'package:bottles_up_user/site/site_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -59,6 +60,40 @@ void main() {
     expect(textOf(tester, 'venue-description'), 'The best room in town.');
     final r = site.forTable('site_venues').single;
     expect([r.query['id'], r.query['status']], ['eq.v1', 'eq.published']);
+  });
+
+  testWidgets('Directions opens the venue\'s address in the phone\'s maps', (tester) async {
+    final opened = <Uri>[];
+    await pumpSite(tester, VenueScreen(venueId: 'v1', now: now), site: site, opened: opened);
+    await tester.tap(find.byKey(const Key('venue-directions')));
+    await tester.pump();
+    expect(opened.single, mapsSearchUri('1 King St W, Toronto'));
+  });
+
+  testWidgets('lists the events coming up at this venue, and not those elsewhere', (tester) async {
+    site.tables['site_events'] = [
+      eventRow(id: 'here', title: 'Friday at Club A', cover: null, start: '2099-10-24T23:00:00Z')..['venue_id'] = 'v1',
+      eventRow(id: 'there', title: 'Somewhere else', cover: null, start: '2099-10-25T23:00:00Z')..['venue_id'] = 'v2',
+    ];
+    await open(tester);
+    expect(find.byKey(const Key('venue-events')), findsOneWidget);
+    expect(find.text('Friday at Club A'), findsOneWidget);
+    expect(find.text('Somewhere else'), findsNothing);
+  });
+
+  testWidgets('a venue with nothing coming up has no events heading', (tester) async {
+    await open(tester);
+    expect(find.byKey(const Key('venue-events')), findsNothing);
+  });
+
+  testWidgets('a venue with a gallery can be swiped through; one picture has no dots', (tester) async {
+    await open(tester);
+    expect(find.byKey(const Key('venue-photos')), findsNothing);
+    site.tables['site_venues']!.single['gallery'] = ['https://site.test/a.jpg', 'https://site.test/b.jpg'];
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, settle: false);
+    expect(find.byKey(const Key('venue-photos')), findsOneWidget);
+    expect(find.byKey(const Key('venue-photo-dots')), findsOneWidget);
   });
 
   testWidgets('offers the next nights that can be booked (the weekdays the venue has times for) and nothing is chosen yet', (tester) async {

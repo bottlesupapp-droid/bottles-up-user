@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:bottles_up_user/core/error/global_error_handler.dart';
 import 'package:bottles_up_user/core/startup_problem.dart';
+import 'package:bottles_up_user/core/theme/appearance.dart';
 import 'package:bottles_up_user/features/auth/services/deep_link_listener.dart';
 import 'package:bottles_up_user/routing/app_router.dart';
 import 'package:bottles_up_user/theme/app_theme.dart';
@@ -109,13 +110,16 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      routerConfig: appRouter,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system,
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(value: AppTheme.statusBar(Theme.of(context).brightness), child: child!),
-      debugShowCheckedModeBanner: false,
+    return Consumer(
+      builder: (context, ref, _) => MaterialApp.router(
+        routerConfig: appRouter,
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        // The phone's own setting, unless the person chose one under "Help and settings".
+        themeMode: ref.watch(appearanceProvider),
+        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(value: AppTheme.statusBar(Theme.of(context).brightness), child: child!),
+        debugShowCheckedModeBanner: false,
+      ),
     );
   }
 }
