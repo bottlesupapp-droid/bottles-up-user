@@ -61,6 +61,9 @@ Future<GoRouter> openSocial(
   Widget? home,
   Widget? fullPage,
   bool adult = true,
+  // Looking around without an account; [redirect] is the router's sign-in rule, for a test that follows someone through it.
+  bool guest = false,
+  GoRouterRedirect? redirect,
 }) async {
   site.rpcs.putIfAbsent('site_features', () => (_) => ok(features));
   final profiles = mine ?? [myPersonal()];
@@ -76,6 +79,7 @@ Future<GoRouter> openSocial(
   addTearDown(() => NetworkPicture.imageOverride = null);
   final router = GoRouter(
     initialLocation: fullPage != null ? '/__page' : (home == null ? location : '/__home'),
+    redirect: redirect,
     routes: [
       if (home != null) GoRoute(path: '/__home', builder: (_, __) => Scaffold(body: SingleChildScrollView(child: home))),
       if (fullPage != null) GoRoute(path: '/__page', builder: (_, __) => fullPage),
@@ -88,7 +92,8 @@ Future<GoRouter> openSocial(
   await tester.pumpWidget(ProviderScope(
     overrides: [
       siteClientProvider.overrideWithValue(site.client),
-      accountProvider.overrideWith((ref) async => signedIn),
+      accountProvider.overrideWith((ref) async => guest ? null : signedIn),
+      guestProvider.overrideWithValue(guest),
       postVideoBuilderProvider.overrideWithValue((url, {required autoplay, required loop, required showControls}) => Container(key: const Key('video-surface'), color: Colors.black54, child: Text('video autoplay=$autoplay'))),
       urlOpenerProvider.overrideWithValue((uri, {bool inApp = false}) async {
         opened?.add(uri);

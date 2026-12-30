@@ -5,6 +5,7 @@ import '../../../core/ui/bu_kit.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../auth/widgets/add_email_panel.dart';
+import '../../auth/widgets/sign_in_prompt.dart';
 import '../../main_navigation/providers/nav_index_provider.dart';
 import '../../tickets_site/screens/my_tickets_screen.dart';
 import 'my_table_bookings_screen.dart';
@@ -23,6 +24,7 @@ class BookingsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final segment = ref.watch(bookingsSegmentProvider);
     final needsEmail = ref.watch(needsAccountEmailProvider);
+    final guest = ref.watch(guestProvider);
     return SafeArea(
       bottom: false,
       child: Column(
@@ -34,7 +36,14 @@ class BookingsTab extends ConsumerWidget {
             )
           else
             const SizedBox(height: 8),
-          if (needsEmail)
+          if (guest)
+            const Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.only(bottom: 120),
+                child: SignInPrompt(icon: Icons.confirmation_number_outlined, title: 'Sign in to see My Night', text: 'Your tickets and tables appear here, with the code to show at the door.'),
+              ),
+            )
+          else if (needsEmail)
             const Expanded(child: AddEmailPanel(why: 'Your tickets and tables are found by e-mail, so your account needs an address to show them.'))
           else ...[
             Padding(

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
+import '../../../routing/guest_access.dart';
 import '../providers/auth_provider.dart';
 import '../services/auth_rate_limiter.dart';
 import '../widgets/social_sign_in_buttons.dart';
@@ -160,7 +161,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // Navigate to home when authenticated
     ref.listen<AsyncValue<bool>>(authProvider, (previous, next) {
       if (next.value == true) {
-        context.go('/home');
+        context.go(afterSignIn(GoRouterState.of(context).uri.queryParameters['redirect']));
       }
     });
 
@@ -483,6 +484,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               ],
                             ),
 
+                            TextButton(
+                              key: const Key('browse-guest'),
+                              onPressed: authState.isLoading ? null : () => context.go('/home'),
+                              child: const Text('Just looking? Browse without an account'),
+                            ),
+
                             const SizedBox(height: 16),
                           ],
                         ),
@@ -492,6 +499,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ],
               ),
             ),
+
+            // Opened on top of a page (by someone browsing): a way back to it.
+            if (Navigator.of(context).canPop())
+              SafeArea(
+                child: IconButton(key: const Key('login-close'), icon: const Icon(Icons.close), tooltip: 'Close', onPressed: () => Navigator.of(context).pop()),
+              ),
           ],
         ),
       ),

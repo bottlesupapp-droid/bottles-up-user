@@ -315,7 +315,7 @@ void main() {
       tester.view.physicalSize = const Size(800, 2200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final container = ProviderContainer(overrides: [siteClientProvider.overrideWithValue(site.client), adultForSocial]);
+      final container = ProviderContainer(overrides: [siteClientProvider.overrideWithValue(site.client), guestProvider.overrideWithValue(false), adultForSocial]);
       addTearDown(container.dispose);
       await container.read(featuresProvider.future);
       await tester.pumpWidget(UncontrolledProviderScope(container: container, child: MaterialApp.router(routerConfig: router)));

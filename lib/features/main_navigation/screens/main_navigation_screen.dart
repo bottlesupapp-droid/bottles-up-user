@@ -17,6 +17,7 @@ import 'package:bottles_up_user/core/ui/glass_kit.dart';
 
 // Replace the above import with Ionicons
 import 'package:ionicons/ionicons.dart';
+import '../../profile/screens/guest_profile.dart';
 
 class MainNavigationScreen extends ConsumerStatefulWidget {
   const MainNavigationScreen({super.key});
@@ -262,7 +263,7 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
 
 enum _Page { home, explore, inbox, profile }
 
-class ProfileScreenWrapper extends StatelessWidget {
+class ProfileScreenWrapper extends ConsumerWidget {
   final ScrollController scrollController;
 
   const ProfileScreenWrapper({
@@ -271,7 +272,8 @@ class ProfileScreenWrapper extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(guestProvider)) return GuestProfile(scrollController: scrollController);
     return ProfileScreenInternal(scrollController: scrollController);
   }
 }

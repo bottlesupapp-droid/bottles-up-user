@@ -99,7 +99,7 @@ class _VenueScreenState extends ConsumerState<VenueScreen> {
   Widget build(BuildContext context) {
     final venue = ref.watch(venueProvider(widget.venueId));
     return Scaffold(
-      appBar: AppBar(title: Text(venue.valueOrNull?.name ?? 'Venue')),
+      appBar: AppBar(leading: homeButtonIfFirst(context), title: Text(venue.valueOrNull?.name ?? 'Venue')),
       body: venue.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => LoadFailed(message: error is SiteException ? error.message : loadFailedMessage('this venue'), onRetry: () => ref.invalidate(venueProvider(widget.venueId))),

@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 /// A list or page that could not be loaded: the sentence and a way to try again.
 class LoadFailed extends StatelessWidget {
@@ -26,6 +27,13 @@ class LoadFailed extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A way back to the tabs for a page that was opened directly (a link, or coming back from signing in): without it an iPhone has no way off the page.
+/// Null when there is already a page to go back to, so the app bar draws its own back button.
+Widget? homeButtonIfFirst(BuildContext context) {
+  if (Navigator.of(context).canPop() || GoRouter.maybeOf(context) == null) return null;
+  return IconButton(key: const Key('go-home'), icon: const Icon(Icons.home_outlined), tooltip: 'Home', onPressed: () => context.go('/home'));
 }
 
 /// Nothing to show yet, said kindly.
