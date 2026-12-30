@@ -1460,6 +1460,7 @@ void main() {
     ProviderContainer make(Future<SiteFeatures> features, {SocialAgeState? age}) {
       final c = ProviderContainer(overrides: [
         featuresProvider.overrideWith((ref) => features),
+        guestProvider.overrideWithValue(false),
         socialAgeProvider.overrideWith((ref) {
           if (age == null) throw StateError('the age check must not be started from here');
           return _Preset(age);

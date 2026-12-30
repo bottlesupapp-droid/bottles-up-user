@@ -84,14 +84,23 @@ final safetyServiceProvider = Provider<SafetyService>((ref) => SafetyService(ref
 final featuresServiceProvider = Provider<FeaturesService>((ref) => FeaturesService(ref.watch(siteClientProvider)));
 final socialProfilesServiceProvider = Provider<SocialProfilesService>((ref) => SocialProfilesService(ref.watch(siteClientProvider)));
 
+/// Sign-ins and sign-outs, as they happen.
+final _authChangesProvider = StreamProvider((ref) => ref.watch(siteClientProvider).auth.onAuthStateChange);
+
+/// Looking around without an account: events and venues are open; tickets, tables, My Night and the profile ask for a sign-in.
+final guestProvider = Provider<bool>((ref) {
+  ref.watch(_authChangesProvider);
+  return ref.watch(siteClientProvider).auth.currentUser == null;
+});
+
 /// Which parts of the app BottlesUp has switched on. Read once per run; a failed read keeps everything new switched off.
 final featuresProvider = FutureProvider<SiteFeatures>((ref) => ref.watch(featuresServiceProvider).features());
 
 /// Is this feature on for this person right now? False while the switches are still loading. Social also needs the phone to have said they
-/// are 18 or over.
+/// are 18 or over, and an account.
 final featureOnProvider = Provider.family<bool, String>((ref, key) {
   final on = ref.watch(featuresProvider).valueOrNull?.isOn(key) ?? false;
-  return key == Feature.social ? on && ref.watch(socialAgeProvider).confirmed : on;
+  return key == Feature.social ? on && !ref.watch(guestProvider) && ref.watch(socialAgeProvider).confirmed : on;
 });
 
 /// BottlesUp has switched social on, whoever is looking.
@@ -108,7 +117,7 @@ final selectedProfileIdProvider = StateProvider<String?>((ref) => null);
 
 /// The profile the person is acting as now: the one they picked while they still may, otherwise their own. Null while the list loads or when they have none yet.
 final actorProfileProvider = Provider<SocialProfile?>((ref) {
-  if (ref.watch(socialAgeLockedProvider)) return null;
+  if (ref.watch(guestProvider) || ref.watch(socialAgeLockedProvider)) return null;
   final mine = ref.watch(myProfilesProvider).valueOrNull;
   if (mine == null || mine.isEmpty) return null;
   final picked = ref.watch(selectedProfileIdProvider);
@@ -307,7 +316,11 @@ void resetSocialState(WidgetRef ref) {
 }
 
 /// The events still to come. Read again each time the screen opens: ticket counts change with every sale.
-final upcomingEventsProvider = FutureProvider.autoDispose<List<SiteEvent>>((ref) => ref.watch(siteEventsServiceProvider).upcoming());
+final upcomingEventsProvider = FutureProvider.autoDispose<List<SiteEvent>>((ref) {
+  // Read again after signing in or out: an account may be shown more than a visitor is.
+  ref.watch(guestProvider);
+  return ref.watch(siteEventsServiceProvider).upcoming();
+});
 
 /// One event with its ticket types.
 final eventProvider = FutureProvider.autoDispose.family<SiteEvent?, String>((ref, id) => ref.watch(siteEventsServiceProvider).event(id));
@@ -348,7 +361,11 @@ final onGuestListsProvider = FutureProvider.autoDispose.family<bool, String>((re
 
 /// The signed-in person's paid and refunded orders of tickets.
 /// The published venues with tables, for the Tables tab.
-final venuesProvider = FutureProvider.autoDispose<List<Venue>>((ref) => ref.watch(venuesServiceProvider).venues());
+final venuesProvider = FutureProvider.autoDispose<List<Venue>>((ref) {
+  // Read again after signing in or out: an account may be shown more than a visitor is.
+  ref.watch(guestProvider);
+  return ref.watch(venuesServiceProvider).venues();
+});
 
 final venueProvider = FutureProvider.autoDispose.family<Venue?, String>((ref, id) => ref.watch(venuesServiceProvider).venue(id));
 

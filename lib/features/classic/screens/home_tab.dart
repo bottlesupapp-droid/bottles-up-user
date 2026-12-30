@@ -24,10 +24,12 @@ class ClassicHomeTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final events = ref.watch(upcomingEventsProvider);
-    final bookings = ref.watch(myTableBookingsProvider).valueOrNull ?? const [];
-    final orders = ref.watch(myTicketOrdersProvider).valueOrNull ?? const [];
+    final guest = ref.watch(guestProvider);
+    // Someone without an account has no bookings to ask for.
+    final bookings = guest ? null : ref.watch(myTableBookingsProvider).valueOrNull;
+    final orders = guest ? null : ref.watch(myTicketOrdersProvider).valueOrNull;
     final clock = now ?? DateTime.now();
-    final next = nextUp(bookings: bookings, orders: orders, now: clock);
+    final next = nextUp(bookings: bookings ?? const [], orders: orders ?? const [], now: clock);
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(upcomingEventsProvider);
@@ -41,7 +43,7 @@ class ClassicHomeTab extends ConsumerWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top, bottom: 120),
         children: [
-          const _HomeTopBar(),
+          _HomeTopBar(guest: guest),
           if (next != null) ClassicNightCard(next: next),
           Divider(height: 1, color: context.bu.line),
           events.when(
@@ -63,12 +65,23 @@ class ClassicHomeTab extends ConsumerWidget {
 }
 
 class _HomeTopBar extends StatelessWidget {
-  const _HomeTopBar();
+  const _HomeTopBar({required this.guest});
+
+  final bool guest;
 
   @override
-  Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.fromLTRB(BuSpace.l, BuSpace.s, BuSpace.s, BuSpace.s),
-        child: SizedBox(height: 44, child: Align(alignment: Alignment.centerLeft, child: BuWordmark(height: 30))),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(BuSpace.l, BuSpace.s, BuSpace.s, BuSpace.s),
+        child: SizedBox(
+          height: 44,
+          child: Row(
+            children: [
+              const BuWordmark(height: 30),
+              const Spacer(),
+              if (guest) TextButton(key: const Key('home-sign-in'), onPressed: () => context.push('/login'), child: const Text('Sign in')),
+            ],
+          ),
+        ),
       );
 }
 

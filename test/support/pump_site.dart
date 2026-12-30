@@ -30,6 +30,7 @@ Future<void> pumpSite(
     overrides: [
       siteClientProvider.overrideWithValue(site.client),
       accountProvider.overrideWith((ref) async => account),
+      guestProvider.overrideWithValue(account == null),
       urlOpenerProvider.overrideWithValue((uri, {bool inApp = false}) async {
         opened?.add(uri);
         return canOpen;

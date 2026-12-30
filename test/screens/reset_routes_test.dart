@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:bottles_up_user/features/auth/models/auth_state.dart';
 import 'package:bottles_up_user/features/auth/providers/auth_provider.dart';
 import 'package:bottles_up_user/features/auth/providers/password_reset_provider.dart';
@@ -8,6 +6,7 @@ import 'package:bottles_up_user/features/auth/screens/reset_password_screen.dart
 import 'package:bottles_up_user/features/auth/screens/verify_reset_code_screen.dart';
 import 'package:bottles_up_user/features/auth/services/password_reset_service.dart';
 import 'package:bottles_up_user/routing/app_router.dart';
+import 'package:bottles_up_user/routing/guest_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -86,9 +85,8 @@ void main() {
   });
 
   test('all three reset pages are public, so a person who is not signed in can reach them', () {
-    final source = File('lib/routing/app_router.dart').readAsStringSync();
-    final set = RegExp(r'const _publicRoutes = \{([\s\S]*?)\};').firstMatch(source)!.group(1)!;
-    final paths = RegExp(r"'([^']+)'").allMatches(set).map((m) => m.group(1)).toSet();
-    expect(paths, containsAll(['/forgot-password', '/verify-reset-code', '/reset-password']));
+    for (final path in ['/forgot-password', '/verify-reset-code', '/reset-password']) {
+      expect(signInRedirect(loggedIn: false, uri: Uri.parse(path)), isNull, reason: path);
+    }
   });
 }

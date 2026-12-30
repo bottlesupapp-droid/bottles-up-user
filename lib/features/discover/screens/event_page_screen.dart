@@ -76,6 +76,7 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
     final event = ref.watch(eventProvider(widget.eventId));
     return Scaffold(
       appBar: AppBar(
+        leading: homeButtonIfFirst(context),
         title: const Text('Event'),
         actions: [
           if (event.valueOrNull != null) IconButton(key: const Key('event-share'), icon: const Icon(Icons.ios_share), onPressed: () => _share(event.value!)),
@@ -113,7 +114,7 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
     final block = chosen == null ? null : tierBlock(chosen, unlocked: true);
     final extras = ref.watch(eventExtrasProvider(e.id)).valueOrNull ?? const EventExtras();
     // A ticket list that cannot be loaded only means no "You're going" box; the event itself still shows.
-    final mine = over
+    final mine = over || ref.watch(guestProvider)
         ? const <TicketOrder>[]
         : [
             for (final o in ref.watch(myTicketOrdersProvider).valueOrNull ?? const <TicketOrder>[])

@@ -79,17 +79,7 @@ import 'package:bottles_up_user/site/models/review.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
-// Routes that do not require authentication.
-const _publicRoutes = {
-  '/',
-  '/login',
-  '/signup',
-  '/phone-login',
-  '/forgot-password',
-  '/verify-reset-code',
-  '/reset-password',
-};
+import 'guest_access.dart';
 
 // Refreshes the router whenever Supabase auth state changes.
 class _AuthRefreshNotifier extends ChangeNotifier {
@@ -121,21 +111,12 @@ final appRouter = GoRouter(
     // Splash manages its own flow — leave it alone.
     if (path == '/') return null;
 
-    final isPublic = _publicRoutes.any((r) => path == r || path.startsWith('$r/'));
-
-    if (!isLoggedIn && !isPublic) {
-      // Preserve the intended destination so we can redirect back after login.
-      final encoded = Uri.encodeComponent(state.uri.toString());
-      return '/login?redirect=$encoded';
-    }
-
-    if (isLoggedIn && (path == '/login' || path == '/signup' || path == '/phone-login')) {
-      return '/home';
-    }
+    final signIn = signInRedirect(loggedIn: isLoggedIn, uri: state.uri);
+    if (signIn != null) return signIn;
 
     // Anyone signed in whose profile lacks an e-mail, a phone number or a date of birth completes it before reaching any screen. The sign-in pages and the password reset are left alone.
     // After that, an account that has just been made is shown the setup steps, once.
-    if (!isPublic) {
+    if (isLoggedIn && !isSignInRoute(path)) {
       return profileGateRedirect(loggedIn: isLoggedIn, uri: state.uri, state: profileGate.state) ??
           setupStepsRedirect(uri: state.uri, due: setupSteps.due(Supabase.instance.client.auth.currentUser));
     }
