@@ -3,6 +3,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../social/widgets/reviews_widgets.dart';
 import '../../../site/models/review.dart';
 import '../widgets/venue_facts.dart';
+import '../../discover/widgets/event_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +11,7 @@ import 'package:intl/intl.dart';
 
 import '../../../shared/widgets/flyer.dart';
 import '../../../shared/widgets/site_widgets.dart';
+import '../../../site/models/site_event.dart';
 import '../../../site/models/venue.dart';
 import '../../../site/money.dart';
 import '../../../site/providers/site_providers.dart';
@@ -141,6 +143,11 @@ class _VenueScreenState extends ConsumerState<VenueScreen> {
     final availability = query == null ? null : ref.watch(unavailableTablesProvider(query));
     final unavailable = availability?.valueOrNull ?? const <String>{};
     final nights = nextBookableNights(venue, today: _today);
+    // What is on at this venue. A list that cannot be read only leaves this section off.
+    final eventsHere = [
+      for (final e in ref.watch(upcomingEventsProvider).valueOrNull ?? const <SiteEvent>[])
+        if (e.venueId == venue.id) e,
+    ];
     final note = canPick ? arrivalNote(night, slot) : null;
     final info = <(String, IconData, String)>[
       if (venue.address != null) ('venue-address', Icons.place_outlined, venue.address!),
@@ -165,7 +172,7 @@ class _VenueScreenState extends ConsumerState<VenueScreen> {
       key: const Key('venue-page'),
       padding: const EdgeInsets.only(bottom: 32),
       children: [
-        NetworkPicture(url: venue.picture, height: 200, width: double.infinity, radius: 0),
+        _VenuePhotos(venue: venue),
         Padding(
           padding: const EdgeInsets.all(BuSpace.page),
           child: Column(
@@ -292,7 +299,66 @@ class _VenueScreenState extends ConsumerState<VenueScreen> {
                   taken: canPick && unavailable.contains(t.id),
                   onBook: () => _book(venue, t, slot!),
                 ),
+              if (eventsHere.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                const BuSectionHeader(key: Key('venue-events'), eyebrow: 'Coming up', title: 'Events here'),
+                const SizedBox(height: 10),
+                for (final e in eventsHere) EventCard(event: e, onTap: () => context.push('/events/${e.id}')),
+              ],
             ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The venue's picture, or all of them to swipe through when it has a gallery.
+class _VenuePhotos extends StatefulWidget {
+  const _VenuePhotos({required this.venue});
+
+  final Venue venue;
+
+  @override
+  State<_VenuePhotos> createState() => _VenuePhotosState();
+}
+
+class _VenuePhotosState extends State<_VenuePhotos> {
+  int _page = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final first = widget.venue.picture;
+    final photos = <String>{if (first != null) first, ...widget.venue.gallery}.toList();
+    if (photos.length < 2) return NetworkPicture(url: first, height: 200, width: double.infinity, radius: 0);
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        SizedBox(
+          height: 200,
+          child: PageView(
+            key: const Key('venue-photos'),
+            onPageChanged: (i) => setState(() => _page = i),
+            children: [for (final url in photos) NetworkPicture(url: url, height: 200, width: double.infinity, radius: 0)],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Semantics(
+            label: 'Photo ${_page + 1} of ${photos.length}',
+            child: Row(
+              key: const Key('venue-photo-dots'),
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < photos.length; i++)
+                  Container(
+                    width: 7,
+                    height: 7,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: i == _page ? colors.primary : colors.outlineVariant),
+                  ),
+              ],
+            ),
           ),
         ),
       ],
