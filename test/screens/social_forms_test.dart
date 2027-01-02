@@ -293,6 +293,19 @@ void main() {
       expect(find.byKey(const Key('social-entry')), findsOneWidget);
     });
 
+    testWidgets('a person can start a crew (a group chat) when messages are on', (tester) async {
+      final router = await openSocial(tester, site, '/', features: {'social': true, 'inbox': true}, home: const SocialEntryCard());
+      await tester.ensureVisible(find.byKey(const Key('open-new-crew')));
+      await tester.tap(find.byKey(const Key('open-new-crew')));
+      await tester.pumpAndSettle();
+      expect(router.routerDelegate.currentConfiguration.last.matchedLocation, '/inbox/new-group');
+    });
+
+    testWidgets('no crew row without messages', (tester) async {
+      await openSocial(tester, site, '/', home: const SocialEntryCard());
+      expect(find.byKey(const Key('open-new-crew')), findsNothing);
+    });
+
     testWidgets('forgetting the person drops their profiles and the profile they chose', (tester) async {
       await openSocial(tester, site, '/', mine: [myPersonal(), myBusiness()], home: Consumer(builder: (c, ref, _) => TextButton(onPressed: () => resetSocialState(ref), child: const Text('forget'))));
       final container = ProviderScope.containerOf(tester.element(find.text('forget')));

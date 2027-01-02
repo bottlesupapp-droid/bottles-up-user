@@ -18,6 +18,7 @@ import '../widgets/my_night_card.dart';
 import '../widgets/post_widgets.dart';
 import '../widgets/profile_widgets.dart';
 import '../widgets/story_rail.dart';
+import '../widgets/suggested_people.dart';
 
 const int _feedPage = 20;
 
@@ -70,6 +71,8 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
 
   Future<void> _refresh(SocialProfile actor) async {
     ref.invalidate(storyRailProvider(actor.id));
+    ref.invalidate(myInvitesProvider);
+    ref.invalidate(suggestionsProvider);
     await _load(actor);
   }
 
@@ -86,12 +89,20 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
           });
         }
         final reelsOn = ref.watch(featureOnProvider(Feature.reels));
+        final waiting = ref.watch(myInvitesProvider).valueOrNull?.where((i) => i.pending).length ?? 0;
         return Scaffold(
           appBar: AppBar(
             titleSpacing: BuSpace.page,
             title: const BuWordmark(height: 28),
             actions: [
               if (reelsOn) IconButton(key: const Key('open-reels'), tooltip: 'Reels', icon: const Icon(Icons.play_circle_outline), onPressed: () => context.push('/reels')),
+              if (!actor.isBusiness)
+                IconButton(
+                  key: const Key('open-invites'),
+                  tooltip: 'Invitations',
+                  icon: Badge(isLabelVisible: waiting > 0, label: Text('$waiting', key: const Key('invites-badge')), child: const Icon(Icons.mail_outline)),
+                  onPressed: () => context.push('/me/invites'),
+                ),
               IconButton(key: const Key('open-search'), tooltip: 'Find people', icon: const Icon(Icons.search), onPressed: () => context.push('/people')),
               IconButton(key: const Key('open-create'), tooltip: 'Create', icon: const Icon(Icons.add_box_outlined), onPressed: () => context.push('/create')),
             ],
@@ -119,6 +130,7 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
           const TeamInvitationsCard(),
           const MyNightCard(),
           StoryRail(actor: actor),
+          const _InvitesWaiting(),
           if (_posts.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 24),
@@ -135,6 +147,7 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                 ]),
               ]),
             ),
+          if (_posts.isEmpty) SuggestedPeople(actor: actor, title: 'Suggested to follow'),
           for (final p in _posts)
             PostCardView(
               key: ValueKey('card-${p.id}'),
@@ -159,6 +172,25 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// "You have 2 invitations" at the top of the feed, while any is waiting.
+class _InvitesWaiting extends ConsumerWidget {
+  const _InvitesWaiting();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final waiting = ref.watch(myInvitesProvider).valueOrNull?.where((i) => i.pending).toList() ?? const [];
+    if (waiting.isEmpty) return const SizedBox.shrink();
+    return ListTile(
+      key: const Key('feed-invites'),
+      leading: const Icon(Icons.mail_outline),
+      title: Text(waiting.length == 1 ? 'You have 1 invitation' : 'You have ${waiting.length} invitations'),
+      subtitle: Text(waiting.first.title),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => context.push('/me/invites'),
     );
   }
 }

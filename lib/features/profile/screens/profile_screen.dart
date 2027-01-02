@@ -157,6 +157,7 @@ class ProfileScreenInternal extends ConsumerWidget {
           final shownName = name.isEmpty ? 'You' : name;
           final tickets = (ref.watch(myTicketOrdersProvider).valueOrNull ?? const []).where((o) => o.isPaid).length;
           final tables = (ref.watch(myTableBookingsProvider).valueOrNull ?? const []).where((b) => b.isPaid).length;
+          final vip = ref.watch(myVipProvider).valueOrNull ?? const [];
           final next = nextUp(bookings: ref.watch(myTableBookingsProvider).valueOrNull ?? const [], orders: ref.watch(myTicketOrdersProvider).valueOrNull ?? const [], now: DateTime.now());
           Widget stat(String key, String value, String label) => Expanded(
                 child: Column(
@@ -239,6 +240,9 @@ class ProfileScreenInternal extends ConsumerWidget {
                     const SizedBox(height: BuSpace.m),
                     BuListCard(children: [
                       row('profile-my-bookings', Ionicons.ticket_outline, 'My Night', 'Your tickets and tables, with their codes', () => context.push('/me/bookings')),
+                      // Only for people a venue has put on its VIP list.
+                      if (vip.isNotEmpty)
+                        row('profile-vip', Ionicons.ribbon_outline, 'VIP perks', vip.length == 1 ? '${vip.first.tier} at ${vip.first.venueName}' : 'Your perks at ${vip.length} venues', () => context.push('/me/vip')),
                     ]),
                     const SizedBox(height: BuSpace.xl),
                     const BuEyebrow('Account'),

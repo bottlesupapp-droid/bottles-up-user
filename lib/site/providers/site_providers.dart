@@ -49,6 +49,10 @@ import '../services/social_profiles_service.dart';
 import '../services/table_checkout_service.dart';
 import '../services/ticket_checkout_service.dart';
 import '../services/venues_service.dart';
+import '../models/vip.dart';
+import '../services/vip_service.dart';
+import '../models/invite.dart';
+import '../services/invites_service.dart';
 
 /// The one connection to BottlesUp's project. Replaced in tests with a client that talks to a pretend website.
 final siteClientProvider = Provider<SupabaseClient>((ref) => Supabase.instance.client);
@@ -397,6 +401,23 @@ class AvailabilityQuery {
   @override
   int get hashCode => Object.hash(venueId, night, slotId);
 }
+
+final vipServiceProvider = Provider<VipService>((ref) => VipService(ref.watch(siteClientProvider)));
+
+/// The VIP memberships venues have given the signed-in person.
+final myVipProvider = FutureProvider.autoDispose<List<VipMembership>>((ref) => ref.watch(vipServiceProvider).mine());
+
+final invitesServiceProvider = Provider<InvitesService>((ref) => InvitesService(ref.watch(siteClientProvider)));
+
+/// Who to follow, for the profile [actor].
+final suggestionsProvider = FutureProvider.autoDispose.family<List<SuggestedProfile>, String>((ref, actor) => ref.watch(invitesServiceProvider).suggestions(actor));
+
+/// Invitations to the person, while social is on and they act as themselves. Empty when they cannot be read: nothing is shown for them then.
+final myInvitesProvider = FutureProvider.autoDispose<List<EventInvite>>((ref) {
+  final actor = ref.watch(actorProfileProvider);
+  if (!ref.watch(featureOnProvider(Feature.social)) || actor == null || actor.isBusiness) return const [];
+  return ref.watch(invitesServiceProvider).mine(actor.id);
+});
 
 /// The person's table bookings (paid, cancelled or refunded).
 final myTableBookingsProvider = FutureProvider.autoDispose<List<TableBooking>>((ref) => ref.watch(myBookingsServiceProvider).bookings());

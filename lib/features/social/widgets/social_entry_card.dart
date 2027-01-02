@@ -91,6 +91,9 @@ class SocialEntryCard extends ConsumerWidget {
               if (actor.isPrivate)
                 BuListRow(key: const Key('open-requests'), icon: Icons.person_add_outlined, title: 'Follow requests', onTap: () => context.push('/people/requests')),
               BuListRow(key: const Key('open-saved'), icon: Icons.bookmark_border, title: 'Saved posts', onTap: () => context.push('/me/saved')),
+              // A group chat is how friends plan a night together.
+              if (ref.watch(featureOnProvider(Feature.inbox)) && !actor.isBusiness)
+                BuListRow(key: const Key('open-new-crew'), icon: Icons.groups_outlined, title: 'Start a crew', subtitle: 'A group chat to plan nights with your people', onTap: () => context.push('/inbox/new-group')),
               if (ref.watch(featureOnProvider(Feature.marketplace)))
                 BuListRow(key: const Key('open-hiring'), icon: Icons.handshake_outlined, title: 'Professionals I asked', onTap: () => context.push('/me/hiring')),
               if (ref.watch(teamsOnProvider) && isProfessional(actor))

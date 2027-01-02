@@ -68,15 +68,38 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
           Padding(
             key: Key('bottle-line-${l.id}'),
             padding: const EdgeInsets.only(top: 8),
-            child: Row(
+            child: Column(
               children: [
-                Expanded(child: Text('${l.displayName} × ${l.quantity}')),
-                // Payment and service are two different things: paid or not, and where the venue has got to with it.
-                BuStatusPill(l.dueAtClub ? 'Pay at the club' : 'Paid', key: Key('bottle-pay-${l.id}'), tone: l.dueAtClub ? BuTone.attention : BuTone.good),
-                if (l.serviceLabel != null) ...[
-                  const SizedBox(width: 6),
-                  BuStatusPill(l.serviceLabel!, key: Key('bottle-service-${l.id}')),
-                ],
+                Row(
+                  children: [
+                    Expanded(child: Text('${l.displayName} × ${l.quantity}')),
+                    // Payment and service are two different things: paid or not, and where the venue has got to with it.
+                    BuStatusPill(l.dueAtClub ? 'Pay at the club' : 'Paid', key: Key('bottle-pay-${l.id}'), tone: l.dueAtClub ? BuTone.attention : BuTone.good),
+                    if (l.serviceLabel != null) ...[
+                      const SizedBox(width: 6),
+                      BuStatusPill(l.serviceLabel!, key: Key('bottle-service-${l.id}')),
+                    ],
+                  ],
+                ),
+                // While it is on its way, a bar of the six steps; nothing once it is delivered.
+                if (l.serviceStep case final step? when step < BookingBottle.serviceSteps)
+                  Padding(
+                    key: Key('bottle-progress-${l.id}'),
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Semantics(
+                      label: 'Step $step of ${BookingBottle.serviceSteps}: ${l.serviceLabel}',
+                      child: Row(children: [
+                        for (var i = 1; i <= BookingBottle.serviceSteps; i++)
+                          Expanded(
+                            child: Container(
+                              height: 4,
+                              margin: EdgeInsets.only(right: i == BookingBottle.serviceSteps ? 0 : 4),
+                              decoration: BoxDecoration(color: i <= step ? theme.colorScheme.primary : theme.colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(2)),
+                            ),
+                          ),
+                      ]),
+                    ),
+                  ),
               ],
             ),
           ),

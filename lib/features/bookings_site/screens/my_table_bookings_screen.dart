@@ -5,11 +5,13 @@ import 'package:go_router/go_router.dart';
 import '../../../core/ui/bu_kit.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/site_widgets.dart';
+import '../../../site/models/review.dart';
 import '../../../site/models/table_booking.dart';
 import '../../../site/money.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../../site/rules/table_rules.dart';
 import '../../../site/site_error.dart';
+import '../../social/widgets/reviews_widgets.dart';
 
 /// The table bookings the signed-in person has: coming up first, then past ones, then those that were cancelled or refunded. Tapping one shows the QR code and the details.
 class MyTableBookingsScreen extends ConsumerWidget {
@@ -58,7 +60,11 @@ class MyTableBookingsScreen extends ConsumerWidget {
                 for (final b in upcoming) _BookingCard(booking: b, now: now, onTap: () => _open(context, b)),
                 if (past.isNotEmpty) ...[
                   const _Heading('Past'),
-                  for (final b in past) _BookingCard(booking: b, now: now, onTap: () => _open(context, b)),
+                  for (final (i, b) in past.indexed) ...[
+                    _BookingCard(booking: b, now: now, onTap: () => _open(context, b)),
+                    // Only the newest few: each one asks the website whether it may be reviewed.
+                    if (i < rateNightLimit && b.venueId != null) RateNightButton(kind: ReviewKind.venue, targetId: b.venueId!),
+                  ],
                 ],
                 if (ended.isNotEmpty) ...[
                   const _Heading('Cancelled and refunded'),

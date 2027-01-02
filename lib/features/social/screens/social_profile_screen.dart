@@ -151,6 +151,7 @@ class _ProfileView extends ConsumerWidget {
               p.isBusiness ? '${categoryLabel(p.category)}${p.city == null ? '' : ' · ${p.city}'}' : (p.city ?? ''),
               style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
+            if (p.statusLine != null) Padding(padding: const EdgeInsets.only(top: 6), child: BuStatusPill(p.statusLine!, key: const Key('profile-status'), tone: BuTone.neutral)),
             if (p.followsMe && !p.isMine) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Follows you', key: const Key('follows-you'), style: theme.textTheme.bodySmall)),
             if (p.bio != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(p.bio!, key: const Key('profile-bio'))),
             if (p.links.isNotEmpty) _Links(links: p.links),
