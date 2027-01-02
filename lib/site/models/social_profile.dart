@@ -17,6 +17,7 @@ class SocialProfile {
     this.coverUrl,
     this.statusLine,
     this.canSetLook = false,
+    this.showLinks = true,
     this.links = const {},
     this.isPrivate = false,
     this.suspended = false,
@@ -49,6 +50,9 @@ class SocialProfile {
 
   /// Does the website take a status and a banner yet? (Its answer carries `status_line` once it does.)
   final bool canSetLook;
+
+  /// Whether others see the social links (the owner always does).
+  final bool showLinks;
 
   /// Instagram, TikTok, X, Facebook, YouTube, Spotify and website, by the website's names.
   final Map<String, String> links;
@@ -109,6 +113,7 @@ SocialProfile? parseSocialProfile(Object? json) {
     coverUrl: _https(json['cover_url']),
     statusLine: readText(json['status_line']),
     canSetLook: json.containsKey('status_line'),
+    showLinks: json['show_links'] != false,
     links: links,
     isPrivate: json['privacy'] == 'private',
     suspended: json['status'] == 'suspended',

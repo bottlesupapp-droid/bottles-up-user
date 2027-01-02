@@ -65,6 +65,7 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
   /// The banner as it will be after saving: the saved one, a newly picked one, or none.
   Uint8List? _newCover;
   bool _coverRemoved = false;
+  late bool _showLinks;
   late bool _private;
   bool _saving = false;
   String? _problem;
@@ -81,6 +82,7 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
     _links = {for (final k in socialLinkKinds) k.key: TextEditingController(text: e?.links[k.key] ?? '')};
     _interests = [...?e?.interests];
     _status = TextEditingController(text: e?.statusLine ?? '');
+    _showLinks = e?.showLinks ?? true;
     _private = e?.isPrivate ?? newProfileStartsPrivate;
   }
 
@@ -166,7 +168,8 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
     if (e == null || !e.canSetLook) return;
     final status = _status.text.trim();
     final statusChanged = status != (e.statusLine ?? '');
-    if (!statusChanged && _newCover == null && !_coverRemoved) return;
+    final linksChanged = _showLinks != e.showLinks;
+    if (!statusChanged && !linksChanged && _newCover == null && !_coverRemoved) return;
     final photos = ref.read(avatarServiceProvider);
     String? cover;
     if (_newCover != null) {
@@ -180,7 +183,7 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
       cover = '';
     }
     try {
-      await service.setLook(profileId: profileId, statusLine: statusChanged ? status : null, coverUrl: cover);
+      await service.setLook(profileId: profileId, statusLine: statusChanged ? status : null, coverUrl: cover, showLinks: linksChanged ? _showLinks : null);
     } on SiteException {
       // Nothing points at the new picture: take it away again.
       if (_newCover != null) await photos.discard(cover);
@@ -264,6 +267,15 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
             tilePadding: EdgeInsets.zero,
             title: const Text('Links (optional)'),
             children: [
+              if (widget.existing?.canSetLook ?? false)
+                SwitchListTile(
+                  key: const Key('links-public'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _showLinks,
+                  onChanged: (v) => setState(() => _showLinks = v),
+                  title: const Text('Show on my profile'),
+                  subtitle: Text(_showLinks ? 'Anyone who opens your profile sees them.' : 'Hidden. Only you see them.'),
+                ),
               for (final k in socialLinkKinds)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),

@@ -44,10 +44,10 @@ class SocialProfilesService {
         'We could not save your profile. Check your connection and try again.',
       ));
 
-  /// The status line and banner of a profile (the website's `profile_set_look`). Null leaves one as it is; an empty string takes it away.
-  Future<SocialProfile> setLook({required String profileId, String? statusLine, String? coverUrl}) async => _one(await _rpc(
+  /// The status line and banner of a profile, and whether its social links are shown (the website's `profile_set_look`). Null leaves one as it is; an empty string takes it away.
+  Future<SocialProfile> setLook({required String profileId, String? statusLine, String? coverUrl, bool? showLinks}) async => _one(await _rpc(
         'profile_set_look',
-        {'p_actor': profileId, 'p_status_line': statusLine?.trim(), 'p_cover_url': coverUrl},
+        {'p_actor': profileId, 'p_status_line': statusLine?.trim(), 'p_cover_url': coverUrl, 'p_show_links': showLinks},
         'We could not save your status or banner. Check your connection and try again.',
       ));
 

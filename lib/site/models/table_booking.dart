@@ -65,6 +65,15 @@ class BookingBottle {
         _ => null,
       };
 
+  /// How far along the order is, from 1 (received) to [serviceSteps] (delivered); null when unknown.
+  int? get serviceStep {
+    final at = _serviceOrder.indexOf(serviceStatus ?? '');
+    return at < 0 ? null : at + 1;
+  }
+
+  static const _serviceOrder = ['awaiting_prep', 'accepted', 'preparing', 'ready', 'picked_up', 'served'];
+  static const serviceSteps = 6;
+
   String get displayName => size == null ? name : '$name ($size)';
   bool get dueAtClub => paymentStatus == 'due_at_venue';
 }

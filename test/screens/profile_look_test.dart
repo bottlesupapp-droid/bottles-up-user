@@ -55,8 +55,17 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('status-field')));
     await tester.enterText(find.byKey(const Key('status-field')), '  Out this weekend ');
     await tapKey(tester, 'save-profile');
-    expect(site.forRpc('profile_set_look').single.body, {'p_actor': 'me', 'p_status_line': 'Out this weekend', 'p_cover_url': null});
+    expect(site.forRpc('profile_set_look').single.body, {'p_actor': 'me', 'p_status_line': 'Out this weekend', 'p_cover_url': null, 'p_show_links': null});
     expect(site.storageRequests, isEmpty);
+  });
+
+  testWidgets('social links can be hidden from others', (tester) async {
+    await edit(tester, me());
+    await tapKey(tester, 'links-tile');
+    await tapKey(tester, 'links-public');
+    expect(find.text('Hidden. Only you see them.'), findsOneWidget);
+    await tapKey(tester, 'save-profile');
+    expect(site.forRpc('profile_set_look').single.body, {'p_actor': 'me', 'p_status_line': null, 'p_cover_url': null, 'p_show_links': false});
   });
 
   testWidgets('nothing about the look is sent when neither changed', (tester) async {

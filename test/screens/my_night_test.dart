@@ -216,6 +216,19 @@ void main() {
       expect(toBottles.single.id, 'bk1');
     });
 
+    testWidgets('an order on its way shows how far along it is; a delivered or unknown one shows no bar', (tester) async {
+      site.tables['site_table_booking_bottles'] = [
+        bottleLineRow(service: 'preparing'),
+        bottleLineRow(id: 'l2', name: 'Don Julio', size: null, service: 'served'),
+        bottleLineRow(id: 'l3', name: 'Ciroc', service: 'something_new'),
+      ];
+      await open(tester);
+      expect(find.byKey(const Key('bottle-progress-l1')), findsOneWidget);
+      expect(tester.widget<Semantics>(find.descendant(of: find.byKey(const Key('bottle-progress-l1')), matching: find.byType(Semantics)).first).properties.label, 'Step 3 of 6: Being prepared');
+      expect(find.byKey(const Key('bottle-progress-l2')), findsNothing);
+      expect(find.byKey(const Key('bottle-progress-l3')), findsNothing);
+    });
+
     testWidgets('no bottles says so', (tester) async {
       site.tables['site_table_booking_bottles'] = [];
       await open(tester);
