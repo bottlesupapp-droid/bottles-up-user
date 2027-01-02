@@ -49,11 +49,14 @@ class VerifiedTick extends StatelessWidget {
 
 /// One profile in a list: picture, name with its tick, username (and what kind of business it is), and whatever goes at the end.
 class ProfileTile extends StatelessWidget {
-  const ProfileTile({super.key, required this.profile, this.onTap, this.trailing});
+  const ProfileTile({super.key, required this.profile, this.onTap, this.trailing, this.note});
 
   final SocialProfile profile;
   final VoidCallback? onTap;
   final Widget? trailing;
+
+  /// Said after the username, such as why a profile is suggested.
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +72,7 @@ class ProfileTile extends StatelessWidget {
         if (profile.isPrivate) ...[const SizedBox(width: 4), Icon(Icons.lock_outline, size: 14, color: theme.colorScheme.onSurfaceVariant, semanticLabel: 'Private')],
       ]),
       subtitle: Text(
-        profile.isBusiness ? '@${profile.handle} · ${categoryLabel(profile.category)}' : '@${profile.handle}',
+        [profile.isBusiness ? '@${profile.handle} · ${categoryLabel(profile.category)}' : '@${profile.handle}', if (note != null) note!].join(' · '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

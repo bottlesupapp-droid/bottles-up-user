@@ -6,6 +6,7 @@ import '../../../core/ui/bu_kit.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../site/models/review.dart';
 import '../../social/widgets/reviews_widgets.dart';
+import '../../social/widgets/invite_widgets.dart';
 
 import '../../../shared/widgets/site_widgets.dart';
 import '../../../site/models/site_event.dart';
@@ -171,6 +172,7 @@ class _EventPageScreenState extends ConsumerState<EventPageScreen> {
                       ),
                     if (mine.isNotEmpty) _Going(orders: mine, onShow: (o) => (widget.onShowTicket ?? (c, order) => c.push('/tickets/${order.id}'))(context, o)),
                     if (mine.isNotEmpty) WhosGoing(eventId: e.id),
+                    EventInviteSection(eventId: e.id, over: over),
                     const SizedBox(height: 24),
                     const BuSectionHeader(eyebrow: 'On sale', title: 'Tickets'),
                     const SizedBox(height: 10),

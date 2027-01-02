@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../shared/widgets/site_widgets.dart';
+import '../../../site/models/social_profile.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../../site/site_error.dart';
 import '../widgets/profile_widgets.dart';
+import '../widgets/suggested_people.dart';
 
 /// Find people and businesses by the start of a username or a name.
 class PeopleSearchScreen extends ConsumerStatefulWidget {
@@ -54,7 +56,7 @@ class _PeopleSearchScreenState extends ConsumerState<PeopleSearchScreen> {
             ),
           ),
           body: _query.length < 2
-              ? const EmptyState(icon: Icons.search, title: 'Search BottlesUp', text: 'Type at least 2 letters of a username or a name.')
+              ? _Start(actor: actor)
               : Consumer(builder: (context, ref, _) {
                   final results = ref.watch(profileSearchProvider(SearchKey(actor: actor.id, query: _query)));
                   return results.when(
@@ -76,5 +78,23 @@ class _PeopleSearchScreenState extends ConsumerState<PeopleSearchScreen> {
         );
       },
     );
+  }
+}
+
+/// Before anything is typed: who to follow, or a hint when there is nobody to suggest.
+class _Start extends ConsumerWidget {
+  const _Start({required this.actor});
+
+  final SocialProfile actor;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    const hint = 'Type at least 2 letters of a username or a name.';
+    final any = ref.watch(suggestionsProvider(actor.id)).valueOrNull?.isNotEmpty ?? false;
+    if (!any) return const EmptyState(icon: Icons.search, title: 'Search BottlesUp', text: hint);
+    return ListView(key: const Key('search-start'), padding: const EdgeInsets.only(bottom: 96), children: [
+      const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 0), child: Text(hint)),
+      SuggestedPeople(actor: actor),
+    ]);
   }
 }
