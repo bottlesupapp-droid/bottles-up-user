@@ -49,6 +49,8 @@ import '../services/social_profiles_service.dart';
 import '../services/table_checkout_service.dart';
 import '../services/ticket_checkout_service.dart';
 import '../services/venues_service.dart';
+import '../models/vip.dart';
+import '../services/vip_service.dart';
 
 /// The one connection to BottlesUp's project. Replaced in tests with a client that talks to a pretend website.
 final siteClientProvider = Provider<SupabaseClient>((ref) => Supabase.instance.client);
@@ -397,6 +399,11 @@ class AvailabilityQuery {
   @override
   int get hashCode => Object.hash(venueId, night, slotId);
 }
+
+final vipServiceProvider = Provider<VipService>((ref) => VipService(ref.watch(siteClientProvider)));
+
+/// The VIP memberships venues have given the signed-in person.
+final myVipProvider = FutureProvider.autoDispose<List<VipMembership>>((ref) => ref.watch(vipServiceProvider).mine());
 
 /// The person's table bookings (paid, cancelled or refunded).
 final myTableBookingsProvider = FutureProvider.autoDispose<List<TableBooking>>((ref) => ref.watch(myBookingsServiceProvider).bookings());

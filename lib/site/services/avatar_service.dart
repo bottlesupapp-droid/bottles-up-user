@@ -34,6 +34,15 @@ class AvatarService {
     return _db.storage.from(avatarBucket).getPublicUrl(path);
   }
 
+  /// Stores [photo] as a banner and answers the web address it is shown from. It sits in the same folder as the profile pictures, so deleting the account removes it too.
+  Future<String> uploadCover(Uint8List photo) async {
+    // The picker answers JPEG for photos; a PNG chosen from the library stays a PNG.
+    final png = photo.length > 4 && photo[0] == 0x89 && photo[1] == 0x50 && photo[2] == 0x4e && photo[3] == 0x47;
+    final path = '${avatarFolder(_userId)}cover_${clock.now().millisecondsSinceEpoch}.${png ? 'png' : 'jpg'}';
+    await _db.storage.from(avatarBucket).uploadBinary(path, photo, fileOptions: FileOptions(contentType: png ? 'image/png' : 'image/jpeg', cacheControl: '3600', upsert: true));
+    return _db.storage.from(avatarBucket).getPublicUrl(path);
+  }
+
   /// Points the profile and the account at [url].
   Future<void> use(String url) async {
     final saved = await _db.from('profiles').update({'avatar_url': url}).eq('id', _userId).select('id');

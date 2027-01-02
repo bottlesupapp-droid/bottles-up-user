@@ -44,6 +44,13 @@ class SocialProfilesService {
         'We could not save your profile. Check your connection and try again.',
       ));
 
+  /// The status line and banner of a profile (the website's `profile_set_look`). Null leaves one as it is; an empty string takes it away.
+  Future<SocialProfile> setLook({required String profileId, String? statusLine, String? coverUrl}) async => _one(await _rpc(
+        'profile_set_look',
+        {'p_actor': profileId, 'p_status_line': statusLine?.trim(), 'p_cover_url': coverUrl},
+        'We could not save your status or banner. Check your connection and try again.',
+      ));
+
   /// Every profile the person may act as, their own first.
   Future<List<SocialProfile>> myProfiles() async =>
       parseSocialProfiles(await _rpc('profile_my_profiles', const {}, loadFailedMessage('your profiles')));

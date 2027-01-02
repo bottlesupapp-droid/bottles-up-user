@@ -83,3 +83,14 @@ List<T> inHotOrder<T>(List<T> all, String Function(T) idOf, List<String> hotIds)
   final byId = {for (final x in all) idOf(x): x};
   return [for (final id in hotIds) if (byId[id] case final x?) x];
 }
+
+/// Does [event] mention something the person said they like? Whole words only ("art" is not found in "party"), in the event's category, title, lineup, description and notes.
+bool matchesInterests(SiteEvent event, List<String> interests) {
+  final text = [event.category ?? '', event.title, event.description, ...event.lineup, ...event.goodToKnow].join('\n').toLowerCase();
+  for (final interest in interests) {
+    final word = interest.trim().toLowerCase();
+    if (word.isEmpty) continue;
+    if (RegExp('(^|[^a-z0-9])${RegExp.escape(word)}(\$|[^a-z0-9])').hasMatch(text)) return true;
+  }
+  return false;
+}

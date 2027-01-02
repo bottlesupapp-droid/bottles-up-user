@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../../core/ui/bu_kit.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/site_widgets.dart';
+import '../../../site/models/review.dart';
 import '../../../site/models/ticket_order.dart';
 import '../../../site/providers/site_providers.dart';
 import '../../../site/site_error.dart';
 import '../../../site/when.dart';
+import '../../social/widgets/reviews_widgets.dart';
 
 /// My tickets (a tab): the tickets bought with this account's e-mail, on the website or in this app. Upcoming first, then past and refunded. Tapping one shows the QR code.
 class MyTicketsScreen extends ConsumerWidget {
@@ -56,7 +58,11 @@ class MyTicketsScreen extends ConsumerWidget {
                   for (final o in upcoming) _OrderCard(order: o, now: now, onTap: () => _open(context, o)),
                   if (past.isNotEmpty) ...[
                     const _Heading('Past'),
-                    for (final o in past) _OrderCard(order: o, now: now, onTap: () => _open(context, o)),
+                    for (final (i, o) in past.indexed) ...[
+                      _OrderCard(order: o, now: now, onTap: () => _open(context, o)),
+                      // Only the newest few: each one asks the website whether it may be reviewed.
+                      if (i < rateNightLimit && o.eventId != null) RateNightButton(kind: ReviewKind.event, targetId: o.eventId!),
+                    ],
                   ],
                   if (refunded.isNotEmpty) ...[
                     const _Heading('Refunded'),

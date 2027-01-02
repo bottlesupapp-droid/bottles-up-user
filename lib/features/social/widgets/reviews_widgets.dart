@@ -317,3 +317,47 @@ class ReviewsSection extends ConsumerWidget {
     );
   }
 }
+
+/// How many past nights in a My Night list offer a rating.
+const int rateNightLimit = 5;
+
+/// "Rate your night" on a night the person went to, in My Night: the same review they could write on the event's or the venue's page, one tap closer. Nothing shows while reviews are
+/// off, for someone without a profile, or when the website says they may not review it.
+class RateNightButton extends ConsumerWidget {
+  const RateNightButton({super.key, required this.kind, required this.targetId});
+
+  final ReviewKind kind;
+  final String targetId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(featureOnProvider(Feature.reviews))) return const SizedBox.shrink();
+    final actor = ref.watch(actorProfileProvider);
+    if (actor == null) return const SizedBox.shrink();
+    final key = ReviewsKey(actor: actor.id, kind: kind, target: targetId);
+    final elig = ref.watch(reviewEligibilityProvider(key)).valueOrNull;
+    if (elig == null) return const SizedBox.shrink();
+    if (elig.mineId != null) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(key: Key('reviewed-$targetId'), children: [
+          Icon(Icons.check_circle_outline, size: 18, color: context.bu.muted),
+          const SizedBox(width: 6),
+          Text('Reviewed', style: Theme.of(context).textTheme.bodySmall),
+        ]),
+      );
+    }
+    if (!elig.eligible) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: OutlinedButton.icon(
+        key: Key('rate-night-$targetId'),
+        onPressed: () async {
+          if (await showWriteReview(context, actor: actor, kind: kind, target: targetId)) ref.invalidate(reviewEligibilityProvider(key));
+        },
+        icon: const Icon(Icons.star_border, size: 18),
+        label: const Text('Rate your night'),
+      ),
+    );
+  }
+}

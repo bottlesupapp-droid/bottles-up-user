@@ -10,6 +10,7 @@ import 'package:bottles_up_user/features/bookings_site/screens/add_bottles_scree
 import 'package:bottles_up_user/features/bookings_site/screens/table_booking_detail_screen.dart';
 import 'package:bottles_up_user/features/discover/screens/event_page_screen.dart';
 import 'package:bottles_up_user/features/main_navigation/screens/main_navigation_screen.dart';
+import 'package:bottles_up_user/features/vip/screens/vip_perks_screen.dart';
 import 'package:bottles_up_user/features/onboarding/screens/setup_steps_screen.dart';
 import 'package:bottles_up_user/features/onboarding/setup_steps.dart';
 import 'package:bottles_up_user/features/profile/screens/complete_profile_screen.dart';
@@ -351,6 +352,8 @@ final List<RouteBase> appRoutes = [
   GoRoute(path: '/rules', builder: (context, state) => const CommunityRulesScreen()),
   GoRoute(path: '/me/settings', builder: (context, state) => const PrivacySettingsScreen()),
   GoRoute(path: '/me/bookings', builder: (context, state) => const MyBookingsScreen()),
+  GoRoute(path: '/me/vip', builder: (context, state) => const VipPerksScreen()),
+  GoRoute(path: '/me/vip', builder: (context, state) => const VipPerksScreen()),
   GoRoute(path: '/me/shares', builder: (context, state) => const SharesToPayScreen()),
   GoRoute(path: '/me/shares/:id', builder: (context, state) => PayShareScreen(shareId: state.pathParameters['id']!)),
   // Hiring professionals: asking for a job, the quote, the booking and its payment; and a professional's own services and requests.
